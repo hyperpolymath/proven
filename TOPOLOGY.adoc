@@ -66,7 +66,7 @@
                         └────────────────┬────────────────┘
                                          │
           ┌──────────────────────────────▼──────────────────────────────┐
-          │                LANGUAGE BINDINGS (16 of 120)                │
+          │                LANGUAGE BINDINGS (16 complete)              │
           │                  (Thin Wrappers — FFI Calls Only)           │
           │                                                             │
           │  ✅ Complete (16): Rust, JavaScript, Deno, Gleam,           │
@@ -104,13 +104,13 @@ CORE MODULES (IDRIS2)
 
 VERIFICATION
   ECHIDNA Integration              ██████████ 100%    ProofTerm + Validator + Soundness
-  Totality Checking                not complete       4 %default covering modules, 1 assert_smaller site (README Proof status)
+  Totality Checking                not complete       4 %default covering modules, 66 functions marked covering in 14 files, 1 assert_smaller site (README Proof status)
   believe_me Count                 ██████████ 100%    0 instances (was 4,566)
 
 BRIDGE & BINDINGS
   Zig FFI Bridge                   ██████████ 100%    65 exports, stable C ABI
-  Bindings Complete                █░░░░░░░░░  13%    16/120 fully implemented (list not re-measured)
-  Bindings Scaffolded              █████████░  85%    102/120 have FFI stubs
+  Bindings Complete                not measured       16 fully implemented (count not re-measured; bindings/ holds 117 directories)
+  Bindings Scaffolded              not measured       102 have FFI stubs (count not re-measured)
 
 APPLICATIONS
   Server Apps                      █░░░░░░░░░   7%    1/13 (only proven-bgp)

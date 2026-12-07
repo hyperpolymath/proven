@@ -1797,7 +1797,9 @@ nix-shell nix/shard.nix
 ./scripts/update-env-pins.sh
 ----
 
-=== 86 Binding Targets
+=== Binding Targets
+
+The category table above covers 86 targets. `bindings/` holds 117 directories (counted 2026-12-07 with `ls -d bindings/*/`). The "120+" headline and the split of 16 complete and 102 scaffolded come from TOPOLOGY.adoc and were not re-measured.
 
 Bindings are available for traditional languages, configuration languages, domain-specific languages, and exotic computing paradigms. See the `bindings/` directory for language-specific documentation.
 
