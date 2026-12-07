@@ -135,7 +135,7 @@ only. Any non‑Idris safety logic in bindings is being removed or rewritten.
 
 | Core Modules
 | 104
-| Idris 2 implementations, totality-checked except as listed in <<proof-status>> (802 `.idr` files in the repository, counted 2026-11-17)
+| The core `Safe*` modules counted for v1.2.0 (see CHANGELOG); `src/Proven/` now holds 133 top-level `Safe*.idr` files, not re-measured against that set. Idris 2 implementations, totality-checked except as listed in <<proof-status>> (802 `.idr` files in the repository, counted 2026-11-17)
 
 | Binding Targets
 | 120+
@@ -257,7 +257,7 @@ This isn’t marketing fluff. Here’s what makes proven different from regular 
 
 * Every function in proven is written in Idris 2, a language with dependent types.
 * The compiler checks every type. For a `total` function it also checks that the function terminates and covers every input. A function proves only what its type states.
-* All 104 core modules have implementations with no `believe_me` (as of v1.2.0). They are not all totality-proven: see <<proof-status>>. 120+ binding targets exist (16 fully implemented, 102 scaffolded with FFI stubs); see link:TOPOLOGY.adoc[TOPOLOGY.adoc] for the full dashboard.
+* All 104 core `Safe*` modules counted for v1.2.0 have implementations with no `believe_me` (as of v1.2.0). They are not all totality-proven: see <<proof-status>>. 120+ binding targets exist (16 fully implemented, 102 scaffolded with FFI stubs); see link:TOPOLOGY.adoc[TOPOLOGY.adoc] for the full dashboard.
 
 [[proof-status]]
 === Status of the proofs
@@ -268,7 +268,7 @@ Measured on 2026-11-25 by grep over `src/` (comment lines excluded). Status word
 * *`assert_total` / `assert_smaller`*: 1 site, `assert_smaller` at `SafeInput.idr:282`, which bypasses the totality checker. (On 2026-11-17 there were 22 sites in 7 modules; the others have since been removed on `main`.)
 * *`%default covering`*: 4 modules, `SafeJson/Access`, `SafeBase64`, `SafeBase64/Encode` and `SafeRBAC`. Their functions are checked for coverage, not termination.
 * *Functions marked `covering`*: 66, in 14 files (most in `SafeFiniteField`, `SafeHeap` and `SafeBitset`).
-* *Proven theorems*: link:AFFIRMATION.adoc[AFFIRMATION.adoc] does not affirm "mathematically proven". Its sample found a discharged theorem in 1 of 32 modules. 77 `.idr` files under `src/` still list `OWED` obligations.
+* *Proven theorems*: link:AFFIRMATION.adoc[AFFIRMATION.adoc] does not affirm "mathematically proven". Its sample found a discharged theorem in 1 of 32 modules. 78 `.idr` files under `src/` contain `OWED` (counted 2026-12-07 with `grep -rl OWED --include='*.idr' src`; in 71 of them it occurs outside a `--` comment line).
 
 So "cannot crash" is the design goal, not a proven property of the whole library.
 
@@ -1797,7 +1797,7 @@ nix-shell nix/shard.nix
 ./scripts/update-env-pins.sh
 ----
 
-=== 89 Binding Targets
+=== 86 Binding Targets
 
 Bindings are available for traditional languages, configuration languages, domain-specific languages, and exotic computing paradigms. See the `bindings/` directory for language-specific documentation.
 
@@ -1841,7 +1841,7 @@ Notable additions beyond traditional languages:
 │  • 104 modules with dependent types; the compiler checks the    │
 │    stated types, not full functional correctness                │
 │  • `total` functions terminate and cover every input            │
-│  • Escape hatches remain in 7 modules (see Proof status)        │
+│  • 1 escape-hatch site remains (see Proof status)               │
 │  • ECHIDNA integration for CI verification                      │
 │                                                                 │
 │  Used by: aerospace, automotive, financial, blockchain          │

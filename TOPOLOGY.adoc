@@ -25,7 +25,7 @@
                         └──────────────────────┬──────────────────────┘
                                                │
  ┌─────────────────────────────────────────────▼─────────────────────────────────────────────┐
- │                            IDRIS2 VERIFIED CORE (100%)                                     │
+ │                            IDRIS2 CORE (totality exceptions listed below)                  │
  │                                                                                            │
  │  104 Safe* Modules — Dependent Type Proofs — Totality Checking — believe_me = 0            │
  │                                                                                            │
