@@ -147,7 +147,7 @@ RSR COMPLIANCE
   .machine_readable/               ██████████ 100%    STATE/META/ECOSYSTEM up to date
 
 ─────────────────────────────────────────────────────────────────────────────
-OVERALL:                           ██████░░░░  55%    Core solid, ecosystem incomplete
+OVERALL:                           not measured       No reproducible overall figure; see the rows above
 ....
 
 === Key Dependencies
