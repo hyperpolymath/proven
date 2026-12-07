@@ -135,7 +135,7 @@ only. Any non‑Idris safety logic in bindings is being removed or rewritten.
 
 | Core Modules
 | 104
-| The count the CHANGELOG gives for v1.2.0. The CHANGELOG does not list those modules, so that set cannot be reproduced. Measured 2026-12-07: `src/Proven/` holds 133 top-level `Safe*.idr` files, and no `.idr` file under `src/` uses `believe_me` outside a comment. Idris 2 implementations, totality-checked except as listed in <<proof-status>> (802 `.idr` files in the repository, counted 2026-11-17)
+| The count the CHANGELOG gives for v1.2.0. The CHANGELOG does not list those modules, so that set cannot be reproduced. Measured 2026-12-07: `src/Proven/` holds 133 top-level `Safe*.idr` files, and no `.idr` file under `src/` uses `believe_me` outside a comment. The compiler checks functions as `total` except for the exceptions listed in <<proof-status>>, which are measured over all of `src/` (802 `.idr` files in the repository, counted 2026-11-17)
 
 | Binding Targets
 | 120+
@@ -268,6 +268,7 @@ Measured on 2026-11-25 by grep over `src/` (comment lines excluded). Status word
 * *`assert_total` / `assert_smaller`*: 1 site, `assert_smaller` at `SafeInput.idr:282`, which bypasses the totality checker. (On 2026-11-17 there were 22 sites in 7 modules; the others have since been removed on `main`.)
 * *`%default covering`*: 4 modules, `SafeJson/Access`, `SafeBase64`, `SafeBase64/Encode` and `SafeRBAC`. Their functions are checked for coverage, not termination.
 * *Functions marked `covering`*: 66, in 14 files (most in `SafeFiniteField`, `SafeHeap` and `SafeBitset`).
+* *No `%default` directive*: 4 files that define functions, `ECHIDNA/ProofTerm`, `FFI/Main`, `FFI/HeaderKernelMain` and `Main`, so Idris 2's default of `covering` applies to them (counted 2026-12-07; the other 10 files without the directive define no functions).
 * *Proven theorems*: link:AFFIRMATION.adoc[AFFIRMATION.adoc] does not affirm "mathematically proven". Its sample found a discharged theorem in 1 of 32 modules. 78 `.idr` files under `src/` contain `OWED` (counted 2026-12-07 with `grep -rl OWED --include='*.idr' src`; in 71 of them it occurs outside a `--` comment line).
 
 So "cannot crash" is the design goal, not a proven property of the whole library.
