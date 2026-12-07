@@ -27,7 +27,7 @@
  ┌─────────────────────────────────────────────▼─────────────────────────────────────────────┐
  │                            IDRIS2 CORE (totality exceptions listed below)                  │
  │                                                                                            │
- │  104 Safe* Modules — Dependent Type Proofs — Totality Checking — believe_me = 0            │
+ │  133 Safe* Modules — Dependent Type Proofs — Totality Checking — believe_me = 0            │
  │                                                                                            │
  │  ┌──────────────┐ ┌──────────────┐ ┌──────────────┐ ┌──────────────┐ ┌──────────────┐     │
  │  │  Core Safety  │ │ Data Formats │ │ Web/Network  │ │  Security    │ │   System     │     │
@@ -131,11 +131,11 @@ CONTAINER & DEPLOYMENT
   Svalinn Compose                  ░░░░░░░░░░   0%    Not configured
 
 TESTING
-  Unit Tests                       ██░░░░░░░░  17%    18/104 modules covered
-  Property Tests                   ███░░░░░░░  32%    33/104 modules covered
+  Unit Tests                       not measured       18 modules covered (count not re-measured)
+  Property Tests                   not measured       33 modules covered (count not re-measured)
   Fuzz Harnesses                   ░░░░░░░░░░   0%    Workflows exist, no harnesses
   E2E Cross-Language               ░░░░░░░░░░   0%    Not started
-  Benchmarks                       █░░░░░░░░░   6%    6/104 modules benchmarked
+  Benchmarks                       not measured       6 modules benchmarked (count not re-measured)
 
 RSR COMPLIANCE
   SPDX Headers                     ██████████ 100%    MPL-2.0 everywhere

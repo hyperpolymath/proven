@@ -15,7 +15,7 @@ ledger] for the checked Linux lifecycle slice, retained evidence and open assump
 image:https://img.shields.io/badge/OpenSSF-Best_Practices-green?logo=opensourcesecurity[OpenSSF Best Practices,link="https://www.bestpractices.dev/en/projects/new?repo_url=https://github.com/hyperpolymath/proven"]
 image:https://img.shields.io/badge/version-1.2.0-blue[Version 1.2.0]
 image:https://img.shields.io/badge/License-MPL--2.0-blue.svg[MPL-2.0,link="https://github.com/hyperpolymath/proven/blob/main/LICENSE"]
-image:https://img.shields.io/badge/modules-104-blue[104 Modules]
+image:https://img.shields.io/badge/Safe*_modules-133-blue[133 Safe* modules]
 image:https://img.shields.io/badge/bindings-120+_targets-orange[120+ Binding Targets]
 image:https://img.shields.io/badge/verified-Idris_2-purple[Verified with Idris 2]
 image:https://img.shields.io/badge/believe__me-0_✓-brightgreen[believe_me = 0 (fully eliminated)]
@@ -133,9 +133,9 @@ only. Any non‑Idris safety logic in bindings is being removed or rewritten.
 |===
 | Metric | Count | Notes
 
-| Core Modules
-| 104
-| The count the CHANGELOG gives for v1.2.0. The CHANGELOG does not list those modules, so that set cannot be reproduced. Measured 2026-12-07: `src/Proven/` holds 133 top-level `Safe*.idr` files, and no `.idr` file under `src/` uses `believe_me` outside a comment. The compiler checks functions as `total` except for the exceptions listed in <<proof-status>>, which are measured over all of `src/` (802 `.idr` files in the repository, counted 2026-11-17)
+| `Safe*` Modules
+| 133
+| Top-level `Safe*.idr` files in `src/Proven/` (counted 2026-12-07). Earlier releases gave other counts (the CHANGELOG says 104 core modules for v1.2.0) without listing the modules, so those counts cannot be reproduced. No `.idr` file under `src/` uses `believe_me` outside a comment. The compiler checks functions as `total` except for the exceptions listed in <<proof-status>>, which are measured over all of `src/` (802 `.idr` files in the repository, counted 2026-11-17)
 
 | Binding Targets
 | 120+
@@ -257,7 +257,7 @@ This isn’t marketing fluff. Here’s what makes proven different from regular 
 
 * Every function in proven is written in Idris 2, a language with dependent types.
 * The compiler checks every type. For a `total` function it also checks that the function terminates and covers every input. A function proves only what its type states.
-* No `.idr` file under `src/` uses `believe_me` outside a comment (checked 2026-12-07 with `grep -rn believe_me --include=*.idr src`, ignoring `--` and `|||` comment lines). This covers all 133 top-level `Safe*.idr` files, not only the 104 modules the CHANGELOG counts for v1.2.0 without listing them. The modules are not all totality-proven: see <<proof-status>>. 120+ binding targets exist (16 fully implemented, 102 scaffolded with FFI stubs); see link:TOPOLOGY.adoc[TOPOLOGY.adoc] for the full dashboard.
+* No `.idr` file under `src/` uses `believe_me` outside a comment (checked 2026-12-07 with `grep -rn believe_me --include=*.idr src`, ignoring `--` and `|||` comment lines). This covers all 133 top-level `Safe*.idr` files. The modules are not all totality-proven: see <<proof-status>>. 120+ binding targets exist (16 fully implemented, 102 scaffolded with FFI stubs); see link:TOPOLOGY.adoc[TOPOLOGY.adoc] for the full dashboard.
 
 [[proof-status]]
 === Status of the proofs
@@ -1841,7 +1841,7 @@ Notable additions beyond traditional languages:
 ┌─────────────────────────────────────────────────────────────────┐
 │                 Idris 2 Verified Core (v1.1.0)                  │
 │                                                                 │
-│  • 104 modules with dependent types; the compiler checks the    │
+│  • 133 Safe* modules, dependent types; the compiler checks the  │
 │    stated types, not full functional correctness                │
 │  • `total` functions terminate and cover every input            │
 │  • 1 escape-hatch site remains (see Proof status)               │
@@ -1927,7 +1927,7 @@ Crashes are a choice. Choose otherwise.
 
 === v1.1.0 (Current Release)
 
-* ✅ 104 core modules with dependent type proofs (expanded from 74 in v1.0.0)
+* ✅ Core `Safe*` modules expanded from the 74 of v1.0.0 (`src/Proven/` now holds 133 top-level `Safe*.idr` files; not all are totality-proven, see <<proof-status>>)
 * ✅ 14 new FFI exports for Zig bridge layer
 * ✅ SPDX headers standardised to MPL-2.0 across all files
 * ✅ Proof fixes: SafeCapability, ECHIDNA/Soundness, SafeFloat

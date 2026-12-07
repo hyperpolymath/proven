@@ -32,7 +32,7 @@ The README makes claims. This file backs them up.
 | **Idris2** | Dependent types, `%default total`, totality checking (core proofs)
 | **Zig** | C ABI bridge, FFI compilation, zero-cost abstractions
 | **RefC** | Idris2 reference compiler (compiles to C)
-| **104 Target Languages** | C, Rust, AffineScript, Deno, Gleam, Erlang, Ada, Idris2, Zig, etc. (Python and ReScript bindings were removed per estate language policy — see `hyperpolymath/standards`.)
+| **Language bindings** | `bindings/` holds 117 directories (counted 2026-12-07): C, Rust, AffineScript, Deno, Gleam, Erlang, Ada, Idris2, Zig, etc. (Python and ReScript bindings were removed per estate language policy — see `hyperpolymath/standards`.)
 |===
 
 == File Map
@@ -41,7 +41,7 @@ The README makes claims. This file backs them up.
 |===
 | Path | Purpose
 
-| `src/Proven/` | Idris2 core (THE TRUTH): 133 top-level `Safe*.idr` files (the CHANGELOG counts 104 core modules for v1.2.0 but does not list them), most with `%default total` (4 use `%default covering`; see Claim 1)
+| `src/Proven/` | Idris2 core (THE TRUTH): 133 top-level `Safe*.idr` files (counted 2026-12-07), most with `%default total` (4 use `%default covering`; see Claim 1)
 | `src/Proven/SafeMath.idr` | Arithmetic proofs: overflow-safe add/sub/mul/div, bounded nat, checked operations
 | `src/Proven/SafeString.idr` | String buffer bounds, encoding safety, slicing without panics
 | `src/Proven/SafeFloat.idr` | Floating-point proofs: no NaN, denormal, infinity handling, comparison stability
