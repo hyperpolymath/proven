@@ -226,19 +226,27 @@ Every one of these will crash your app or create a security hole.
 
 == The Solution
 
-[source,python]
+[source,rust]
 ----
-from proven import SafeMath, SafeJson, SafeUrl, SafePassword, SafeRegex, SafeHtml, SafeCommand, SafeSql
+use proven::{SafeJson, SafeMath, SafePassword, SafeString, SafeUrl};
 
-# Cannot crash. Ever. Mathematically proven.
-result = SafeMath.div(10, user_input)  # Returns None if zero, not an exception
-data = SafeJson.get(response, "key")  # Returns None if missing, typed if present
-url = SafeUrl.parse(user_url)  # Returns structured error or valid URL
-hashed = SafePassword.hash(pwd)  # Argon2id, timing-safe, correct parameters
-matcher = SafeRegex.compile(user_input, safety=SafeRegex.Safety.STRICT)  # ReDoS-proof
-safe_html = SafeHtml.escape(user_html)  # XSS-proof
-command = SafeCommand.build(["rm", "-rf", user_path])  # Injection-proof
-query = SafeSql.query("SELECT * FROM users WHERE name = ?", [user_input])  # SQL injection-proof
+fn example(user_input: i64, response: &str, user_url: &str, pwd: &str, user_html: &str) {
+    // Every fallible call returns Result, so the failure path is in the type.
+    match SafeMath::div(10, user_input) {
+        Ok(q) => println!("quotient: {q}"),
+        Err(e) => println!("rejected: {e}"), // e.g. Error::DivisionByZero
+    }
+    if let Ok(true) = SafeJson::is_valid(response) {
+        // the document is syntactically valid JSON
+    }
+    if let Ok(url) = SafeUrl::parse(user_url) {
+        println!("host: {:?}", url.host); // structured components, or an Err
+    }
+    let info = SafePassword::validate(pwd); // strength rating and character classes
+    let common = SafePassword::is_common(pwd); // true if on the common-passwords list
+    let safe_html = SafeString::escape_html(user_html); // Result<String>
+    let _ = (info, common, safe_html);
+}
 ----
 
 == What "Mathematically Proven" Means
@@ -253,10 +261,11 @@ This isn’t marketing fluff. Here’s what makes proven different from regular 
 
 In most languages, types are separate from values:
 
-[source,python]
+[source,rust]
 ----
-def get_first(items: list) -> int:
-    return items[0]  # Crashes if empty!
+fn get_first(items: &[i32]) -> i32 {
+    items[0] // Panics if empty!
+}
 ----
 
 The type system has no idea if the list is empty. It just trusts you.
@@ -348,14 +357,16 @@ That said, you can absolutely use the library without understanding the proofs�
 | Invalid input + out-of-bounds
 |===
 
-[source,python]
+[source,rust]
 ----
-from proven import SafeMath
+use proven::{Error, SafeMath};
 
-SafeMath.div(10, 2)   # 5
-SafeMath.div(10, 0)   # None (not an exception!)
-SafeMath.add_checked(2**63 - 1, 1)  # None (overflow detected)
-SafeMath.add_checked(5, 3)          # 8
+fn example() {
+    assert_eq!(SafeMath::div(10, 2), Ok(5));
+    assert_eq!(SafeMath::div(10, 0), Err(Error::DivisionByZero)); // an Err, not a panic
+    assert_eq!(SafeMath::add(i64::MAX, 1), Err(Error::Overflow)); // overflow detected
+    assert_eq!(SafeMath::add(5, 3), Ok(8));
+}
 ----
 
 === SafeString — Text That Can't Corrupt
@@ -401,13 +412,17 @@ SafeMath.add_checked(5, 3)          # 8
 | Control character injection
 |===
 
-[source,python]
+[source,rust]
 ----
-from proven import SafeString
+use proven::SafeString;
 
-SafeString.decode_utf8(b"\xff\xfe")  # None (invalid UTF-8)
-SafeString.decode_utf8(b"hello")     # "hello"
-SafeString.escape_sql("'; DROP TABLE users;--")  # "'' ; DROP TABLE users;--" (neutralized)
+fn example() -> proven::Result<()> {
+    let valid = SafeString::is_valid_utf8(b"hello")?;       // true
+    let invalid = SafeString::is_valid_utf8(&[0xff, 0xfe])?; // false (invalid UTF-8)
+    let escaped = SafeString::escape_sql("'; DROP TABLE users;--")?; // quote-escaped
+    let _ = (valid, invalid, escaped);
+    Ok(())
+}
 ----
 
 === SafeHex — Hexadecimal That Can't Corrupt
@@ -449,15 +464,18 @@ SafeString.escape_sql("'; DROP TABLE users;--")  # "'' ; DROP TABLE users;--" (n
 | Length mismatch errors
 |===
 
-[source,python]
+[source,rust]
 ----
-from proven import SafeHex
+use proven::SafeHex;
 
-SafeHex.encode([72, 101, 108, 108, 111])  # "48656c6c6f"
-SafeHex.encodeSpaced([72, 101, 108])      # "48 65 6c"
-SafeHex.decode("48656c6c6f")              # [72, 101, 108, 108, 111]
-SafeHex.decode("invalid")                 # Error(InvalidCharacter)
-SafeHex.constantTimeEqual("abc", "abc")   # True (timing-safe)
+fn example() -> proven::Result<()> {
+    let hex = SafeHex::encode(&[72, 101, 108, 108, 111], false)?; // "48656c6c6f"
+    let upper = SafeHex::encode(&[72, 101, 108, 108, 111], true)?; // "48656C6C6F"
+    let bytes = SafeHex::decode("48656c6c6f")?;                    // [72, 101, 108, 108, 111]
+    assert!(SafeHex::decode("invalid").is_err());                  // Err, not a panic
+    let _ = (hex, upper, bytes);
+    Ok(())
+}
 ----
 
 === SafeJson — Parsing That Can't Fail Unexpectedly
@@ -483,16 +501,18 @@ SafeHex.constantTimeEqual("abc", "abc")   # True (timing-safe)
 | Type confusion
 |===
 
-[source,python]
+[source,rust]
 ----
-from proven import SafeJson
+use proven::safe_json::JsonType;
+use proven::SafeJson;
 
-data = SafeJson.parse('{"name": "Alice", "age": 30}')
-SafeJson.get(data, "name")      # "Alice"
-SafeJson.get(data, "missing")   # None
-SafeJson.get_int(data, "age")   # 30
-SafeJson.get_int(data, "name")  # None (wrong type)
-SafeJson.parse("not json")      # Error object with details, not exception
+fn example() -> proven::Result<()> {
+    assert!(SafeJson::is_valid(r#"{"name": "Alice", "age": 30}"#)?);
+    assert!(!SafeJson::is_valid("not json")?); // false, not an exception
+    assert!(matches!(SafeJson::get_type("[1, 2, 3]"), JsonType::Array));
+    assert!(matches!(SafeJson::get_type("not json"), JsonType::Invalid));
+    Ok(())
+}
 ----
 
 === SafeUrl — URLs That Can’t Be Exploited
@@ -518,17 +538,22 @@ SafeJson.parse("not json")      # Error object with details, not exception
 | `../../../etc/passwd`
 |===
 
-[source,python]
+[source,rust]
 ----
-from proven import SafeUrl
+use proven::SafeUrl;
 
-url = SafeUrl.parse("https://example.com/path?query=1#hash")
-url.scheme  # "https"
-url.host    # "example.com"
-url.path    # "/path"
+fn example() -> proven::Result<()> {
+    let url = SafeUrl::parse("https://example.com/path?query=1#hash")?;
+    // Components are Option<String>: None when absent from the input.
+    println!("{:?}", url.scheme);   // Some("https")
+    println!("{:?}", url.host);     // Some("example.com")
+    println!("{:?}", url.path);     // Some("/path")
+    println!("{:?}", url.query);    // Some("query=1")
+    println!("{:?}", url.fragment); // Some("hash")
 
-SafeUrl.parse("not a url")  # Error object, not exception
-SafeUrl.is_safe_redirect("https://evil.com", allowed=["example.com"])  # False
+    assert!(SafeUrl::parse("not a url").is_err()); // Err, not a panic
+    Ok(())
+}
 ----
 
 === SafeHTTP — URL Encoding & Auth Header Parsing
@@ -550,19 +575,23 @@ SafeUrl.is_safe_redirect("https://evil.com", allowed=["example.com"])  # False
 | Auth header injection
 |===
 
-[source,python]
+[source,rust]
 ----
-from proven import SafeHTTP
+use proven::SafeHttp;
 
-encoded = SafeHTTP.url_encode("hello world")  # "hello%20world"
-decoded = SafeHTTP.url_decode("hello%20world")  # "hello world"
+fn example() -> proven::Result<()> {
+    let encoded = SafeHttp::url_encode("hello world")?;   // "hello%20world"
+    let decoded = SafeHttp::url_decode("hello%20world")?; // "hello world"
 
-# Parse Docker Registry v2 auth challenge
-challenge = SafeHTTP.parse_www_authenticate(
-    'Bearer realm="https://auth.io/token",service="registry"'
-)
-challenge.realm   # "https://auth.io/token"
-challenge.service # "registry"
+    // Parse Docker Registry v2 auth challenge
+    let challenge = SafeHttp::parse_www_authenticate(
+        r#"Bearer realm="https://auth.io/token",service="registry""#,
+    )?;
+    println!("{:?}", challenge.realm);   // Some("https://auth.io/token")
+    println!("{:?}", challenge.service); // Some("registry")
+    let _ = (encoded, decoded);
+    Ok(())
+}
 ----
 
 === SafeRegistry — OCI Image Reference Parsing
@@ -584,25 +613,22 @@ challenge.service # "registry"
 | Mutable tag vulnerabilities
 |===
 
-[source,python]
+[source,rust]
 ----
-from proven import SafeRegistry
+use proven::SafeRegistry;
 
-ref = SafeRegistry.parse("ghcr.io/user/repo:v1.0")
-ref.registry   # "ghcr.io"
-ref.repository # "user/repo"
-ref.tag        # "v1.0"
+fn example() -> proven::Result<()> {
+    let image = SafeRegistry::parse("ghcr.io/user/repo:v1.0")?;
+    println!("{:?}", image.registry);   // Some("ghcr.io")
+    println!("{}", image.repository);   // "user/repo"
+    println!("{:?}", image.tag);        // Some("v1.0")
 
-# Docker Hub shorthand
-ref = SafeRegistry.parse("nginx")
-ref.registry   # "docker.io" (default)
-ref.repository # "library/nginx" (official images)
-ref.tag        # "latest" (default)
-
-# Digest-pinned reference
-ref = SafeRegistry.parse("nginx@sha256:abc123...")
-ref.has_digest # True
-ref.to_canonical()  # "docker.io/library/nginx:latest@sha256:abc123..."
+    // Digest-pinned reference
+    let pinned = SafeRegistry::parse("ghcr.io/user/repo@sha256:abc123...")?;
+    let is_content_addressed = pinned.digest.is_some();
+    println!("{is_content_addressed} {pinned}"); // Display reassembles the reference
+    Ok(())
+}
 ----
 
 === SafeDigest — Cryptographic Hash Operations
@@ -624,22 +650,28 @@ ref.to_canonical()  # "docker.io/library/nginx:latest@sha256:abc123..."
 | Invalid hash formats
 |===
 
-[source,python]
+[source,rust]
 ----
-from proven import SafeDigest
+use proven::safe_digest::HashAlgorithm;
+use proven::SafeDigest;
 
-digest = SafeDigest.parse("sha256:e3b0c44298fc1c149afbf4c8...")
-digest.algorithm  # SHA256
-digest.value      # "e3b0c44298fc1c149afbf4c8..."
+fn example() -> proven::Result<()> {
+    let digest = SafeDigest::parse("sha256:e3b0c44298fc1c149afbf4c8...")?;
+    assert!(matches!(digest.algorithm, HashAlgorithm::SHA256));
+    println!("{}", digest.value); // the hex value after the "sha256:" prefix
 
-# Constant-time verification (timing-attack resistant)
-expected = SafeDigest.parse("sha256:abc123...")
-actual = SafeDigest.parse("sha256:abc123...")
-SafeDigest.verify(expected, actual)  # True (constant-time)
+    // Supported algorithms: SHA256, SHA384, SHA512, Blake3
+    let valid = SafeDigest::parse("sha512:cf83e1357eefb8bd...").is_ok();
+    let _ = valid;
 
-# Supports SHA256, SHA384, SHA512, Blake3
-SafeDigest.is_valid("sha512:cf83e1357eefb8bd...")  # True
-SafeDigest.is_valid("md5:abc123")  # False (insecure algorithm)
+    // Comparing two digests in constant time: compare the bytes with
+    // SafeCrypto::constant_time_eq (no SafeDigest::verify in the Rust binding).
+    let a = SafeDigest::parse("sha256:abc123...")?;
+    let b = SafeDigest::parse("sha256:abc123...")?;
+    let same = proven::SafeCrypto::constant_time_eq(a.value.as_bytes(), b.value.as_bytes())?;
+    let _ = same;
+    Ok(())
+}
 ----
 
 === SafeEmail — Validation That Actually Works
@@ -661,17 +693,15 @@ SafeDigest.is_valid("md5:abc123")  # False (insecure algorithm)
 | Case sensitivity bugs
 |===
 
-[source,python]
+[source,rust]
 ----
-from proven import SafeEmail
+use proven::SafeEmail;
 
-SafeEmail.is_valid("user@example.com")  # True
-SafeEmail.is_valid("not an email")      # False
-SafeEmail.is_valid("user@localhost")    # True (valid per RFC)
-
-email = SafeEmail.parse("User@Example.COM")
-email.local   # "user"
-email.domain  # "example.com" (normalised)
+fn example() -> proven::Result<()> {
+    assert!(SafeEmail::is_valid("user@example.com")?);
+    assert!(!SafeEmail::is_valid("not an email")?);
+    Ok(())
+}
 ----
 
 === SafePath — Filesystem Access That Can’t Escape
@@ -693,13 +723,17 @@ email.domain  # "example.com" (normalised)
 | Null byte injection, special chars
 |===
 
-[source,python]
+[source,rust]
 ----
-from proven import SafePath
+use proven::SafePath;
 
-SafePath.join_safe("/var/uploads", "file.txt")  # "/var/uploads/file.txt"
-SafePath.join_safe("/var/uploads", "../../../etc/passwd")  # Error: path traversal detected
-SafePath.sanitize("file\x00.txt")  # "file.txt" (null byte removed)
+fn example() -> proven::Result<()> {
+    assert!(!SafePath::has_traversal("/var/uploads/file.txt")?);
+    assert!(SafePath::has_traversal("../../../etc/passwd")?); // traversal detected
+    let name = SafePath::sanitize_filename("file\0.txt")?;    // dangerous characters removed
+    let _ = name;
+    Ok(())
+}
 ----
 
 === SafeCrypto — Cryptography You Can’t Mess Up
@@ -725,14 +759,18 @@ SafePath.sanitize("file\x00.txt")  # "file.txt" (null byte removed)
 | Timing attacks
 |===
 
-[source,python]
+[source,rust]
 ----
-from proven import SafeCrypto
+use proven::SafeCrypto;
 
-token = SafeCrypto.random_bytes(32)  # Cryptographic randomness
-digest = SafeCrypto.hash_sha3(b"data")
-digest = SafeCrypto.hash_blake3(b"data")  # Faster
-SafeCrypto.constant_time_eq(user_token, stored_token)  # Timing-safe
+fn example(user_token: &[u8], stored_token: &[u8]) -> proven::Result<()> {
+    let token = SafeCrypto::random_vec(32)?; // 32 cryptographically random bytes
+    let mut nonce = [0u8; 16];
+    SafeCrypto::random_bytes(&mut nonce)?;   // fill an existing buffer
+    let same = SafeCrypto::constant_time_eq(user_token, stored_token)?; // timing-safe
+    let _ = (token, same);
+    Ok(())
+}
 ----
 
 === SafePassword — Authentication Done Right
@@ -754,16 +792,21 @@ SafeCrypto.constant_time_eq(user_token, stored_token)  # Timing-safe
 | Weak passwords
 |===
 
-[source,python]
+[source,rust]
 ----
-from proven import SafePassword
+use proven::safe_password::PasswordStrength;
+use proven::SafePassword;
 
-hashed = SafePassword.hash("user_password")  # Argon2id
-if SafePassword.verify("user_password", hashed):
-    print("Login successful")
+fn example() {
+    let info = SafePassword::validate("c0rr3ct-h0rs3-b4tt3ry-st4pl3");
+    println!("{} chars, digit: {}, special: {}", info.length, info.has_digit, info.has_special);
+    if matches!(info.strength, PasswordStrength::Strong | PasswordStrength::VeryStrong) {
+        println!("strong enough");
+    }
 
-SafePassword.is_strong("password123")  # False
-SafePassword.is_strong("c0rr3ct-h0rs3-b4tt3ry-st4pl3")  # True
+    // True when the password is on the common-passwords list
+    assert!(SafePassword::is_common("password123"));
+}
 ----
 
 === SafeRegex — Regex That Can’t ReDoS
@@ -785,13 +828,7 @@ SafePassword.is_strong("c0rr3ct-h0rs3-b4tt3ry-st4pl3")  # True
 | Resource exhaustion
 |===
 
-[source,python]
-----
-from proven import SafeRegex
-
-matcher = SafeRegex.compile("((a+)+)", safety=SafeRegex.Safety.STRICT)  # Rejects dangerous patterns
-SafeRegex.test("^[a-z]+$", "abc123")  # False (safe matching)
-----
+No Rust binding yet: SafeRegex exists as Idris 2 source in src/Proven/SafeRegex.idr (and src/Proven/FFI/SafeRegex.idr).
 
 === SafeHTML — HTML That Can’t XSS
 
@@ -812,13 +849,16 @@ SafeRegex.test("^[a-z]+$", "abc123")  # False (safe matching)
 | Malformed HTML
 |===
 
-[source,python]
+[source,rust]
 ----
-from proven import SafeHtml
+use proven::SafeString;
 
-safe = SafeHtml.escape("<script>alert('xss')</script>")  # "&lt;script&gt;..."
-sanitized = SafeHtml.sanitize("<b>hello</b><script>...</script>", policy=SafeHtml.Policy.STANDARD)
-div = SafeHtml.element("div", {"class": "safe"}, ["Hello"])
+fn example() -> proven::Result<()> {
+    // Nearest real function. SafeHtml.sanitize and SafeHtml.element have no Rust binding yet.
+    let safe = SafeString::escape_html("<script>alert('xss')</script>")?; // "&lt;script&gt;..."
+    let _ = safe;
+    Ok(())
+}
 ----
 
 === SafeCommand — Shell Commands That Can’t Inject
@@ -840,13 +880,7 @@ div = SafeHtml.element("div", {"class": "safe"}, ["Hello"])
 | Accidental dangerous commands
 |===
 
-[source,python]
-----
-from proven import SafeCommand
-
-command = SafeCommand.build(["grep", user_input, "file.txt"])  # Injection-proof
-SafeCommand.escape("; rm -rf /")  # Escaped string
-----
+No Rust binding yet: SafeCommand exists as Idris 2 source in src/Proven/SafeCommand.idr (and src/Proven/FFI/SafeCommand.idr).
 
 === SafeSQL — SQL That Can’t Inject
 
@@ -867,12 +901,17 @@ SafeCommand.escape("; rm -rf /")  # Escaped string
 | Accidental vulnerabilities
 |===
 
-[source,python]
+[source,rust]
 ----
-from proven import SafeSql
+use proven::SafeString;
 
-query = SafeSql.query("SELECT * FROM users WHERE name = ?", [user_input])
-SafeSql.identifier("user_table")  # Safely quoted identifier
+fn example(user_input: &str) -> proven::Result<()> {
+    // Nearest real function: string-literal escaping. Parameterised queries
+    // (SafeSql::query) have no Rust binding yet.
+    let escaped = SafeString::escape_sql(user_input)?;
+    let _ = escaped;
+    Ok(())
+}
 ----
 
 === SafeJWT — Tokens That Can’t Be Faked
@@ -894,13 +933,7 @@ SafeSql.identifier("user_table")  # Safely quoted identifier
 | Malformed tokens
 |===
 
-[source,python]
-----
-from proven import SafeJwt
-
-token = SafeJwt.sign({"user": 123}, "secret", algorithm="HS256")
-payload = SafeJwt.verify(token, "secret")
-----
+No Rust binding yet: SafeJWT exists as Idris 2 source in src/Proven/SafeJWT.idr (and src/Proven/FFI/SafeJWT.idr).
 
 === SafeNetwork — Network Primitives That Can't Be Abused
 
@@ -921,13 +954,20 @@ payload = SafeJwt.verify(token, "secret")
 | Invalid port numbers
 |===
 
-[source,python]
+[source,rust]
 ----
-from proven import SafeNetwork
+use proven::core::Port;
+use proven::SafeNetwork;
 
-ip = SafeNetwork.parse_ip("192.168.1.1")
-cidr = SafeNetwork.parse_cidr("192.168.1.0/24")
-SafeNetwork.is_valid_port(8080)  # True
+fn example() -> proven::Result<()> {
+    let ip = SafeNetwork::parse_ipv4("192.168.1.1")?;
+    assert!(SafeNetwork::ipv4_is_private(&ip));
+    assert!(!SafeNetwork::ipv4_is_loopback(&ip));
+    let port = Port::new(8080)?; // Err for values outside 0..=65535
+    let _ = port;
+    // IPv6 and CIDR parsing (parse_ip, parse_cidr) have no Rust binding yet.
+    Ok(())
+}
 ----
 
 == Advanced Modules
