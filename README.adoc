@@ -146,8 +146,8 @@ only. Any non‑Idris safety logic in bindings is being removed or rewritten.
 | Eliminated from ~4,566 instances (remediated 2026-02-22)
 
 | assert_total / assert_smaller
-| 1
-| 1 non-comment site (`assert_smaller` in `SafeInput`); it bypasses the totality checker (see <<proof-status>>)
+| 0
+| No non-comment sites under `src/`; the last one (`assert_smaller` in `SafeInput.tokenize`) was removed by structural recursion (see <<proof-status>>)
 
 | `%default covering` modules
 | 4
@@ -271,7 +271,7 @@ This isn’t marketing fluff. Here’s what makes proven different from regular 
 Measured on 2026-11-25 by grep over `src/` (comment lines excluded). Status words follow standards `3-practice/PROOF-POLICY.adoc` §5: a module with an escape hatch is not `proven`.
 
 * *`believe_me`*: 0.
-* *`assert_total` / `assert_smaller`*: 1 site, `assert_smaller` at `SafeInput.idr:282`, which bypasses the totality checker. (On 2026-11-17 there were 22 sites in 7 modules; the others have since been removed on `main`.)
+* *`assert_total` / `assert_smaller`*: 0 sites. The last one, `assert_smaller` in `SafeInput.tokenize`, was removed by rewriting the tokeniser as a structural state machine, so its termination is checked by `%default total` with no escape. (On 2026-11-17 there were 22 sites in 7 modules.)
 * *`%default covering`*: 4 modules, `SafeJson/Access`, `SafeBase64`, `SafeBase64/Encode` and `SafeRBAC`. Their functions are checked for coverage, not termination.
 * *Functions marked `covering`*: 66, in 14 files (most in `SafeFiniteField`, `SafeHeap` and `SafeBitset`).
 * *No `%default` directive*: 4 files that define functions, `ECHIDNA/ProofTerm`, `FFI/Main`, `FFI/HeaderKernelMain` and `Main`, so Idris 2's default of `covering` applies to them (counted 2026-12-07; the other 10 files without the directive define no functions).
