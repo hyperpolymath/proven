@@ -18,7 +18,6 @@ Proven.FFI.HeaderBoundary|alone|Checked by scripts/test-header-boundary.sh
 Proven.FFI.RefCBits8|alone|Checked by scripts/test-refc-decoder.sh
 
 Proven.SafeHSTS.Proofs|broken|11 errors. Has not compiled since it was added on 2026-03-30
-Proven.SafeRateLimiter.Proofs|broken|5 errors. Has not compiled since it was added on 2026-03-30
 Proven.SafeRBAC.Proofs|broken|7 errors. Has not compiled since it was added on 2026-03-30
 Proven.SafeSemVer.Proofs|broken|17 errors. Has not compiled since it was added on 2026-03-30
 Proven.Callbacks|broken|registerCallback does not type-check
