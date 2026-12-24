@@ -304,12 +304,12 @@ in PR#57). Other modules require deeper triage.
 
 === Honestly proven (carried forward, Proofs.idr re-audited 2026-05-20)
 
-29 directories, whose `+Proofs.idr+` compiles on main as of 2026-12-24:
+30 directories, whose `+Proofs.idr+` compiles on main as of 2026-12-24:
 SafeAPIKey, SafeArgs, SafeBase64, SafeCORS, SafeCSV, SafeContentType,
 SafeCookie, SafeCrypto, SafeEmail, SafeEnv, SafeFile, SafeHTTP,
 SafeHeader, SafeHtml, SafeJWT, SafeJson, SafeMath, SafeNetwork,
 SafePassword, SafePath, SafeRecord, SafeRedirect, SafeRegex, SafeSQL,
-SafeString, SafeTOML, SafeUrl, SafeXML, SafeYAML — *plus* SafeOrdering
+SafeSSRF, SafeString, SafeTOML, SafeUrl, SafeXML, SafeYAML — *plus* SafeOrdering
 (single-file, one discharged theorem).
 
 "`Compiles`" does not mean that every statement is proved. Statements marked
@@ -335,9 +335,6 @@ compile.
 |SafeSemVer |17 |the same
 |SafeShell |2 |the same. Repaired in hyperpolymath/proven#256
 |===
-
-One more, SafeSSRF, is not known: its proof file was still being checked when a
-time limit stopped it, with no error and no result.
 
 *How it was checked.* Idris2 0.8.0, on main at `+57afe21c+`, one file at a time
 from `+src+`: `+idris2 -p contrib -p network -p linear --check
