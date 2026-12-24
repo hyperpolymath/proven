@@ -33,4 +33,3 @@ Proven.FFI.Echidna|broken|Does not parse
 Proven.FFI.LRU|broken|Defines its foreign functions twice
 Proven.FFI.Resource|broken|Defines its foreign functions twice
 SafeHistory|broken|The proof of clearIsEmpty does not compile
-SafeState|broken|The proof of resetReturnsToInitial does not compile
