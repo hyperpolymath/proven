@@ -52,7 +52,10 @@ cp "$repo/src/Proven/Core.idr" "$target"
 expect_fail 'stale ledger row' "$work/tree" src ledger.tsv 'stale ledger row: src/'
 
 # 4. Giving a recorded declaration a body without deleting its row fails.
-row=$(grep -v '^#' "$repo/verification/bodiless-ledger.tsv" | awk -F'\t' 'NR > 1 && $2 == "-" && $4 == "erased" { print; exit }')
+# Read the ledger once, then pick a row: piping grep into an awk that exits
+# early can kill grep with SIGPIPE, which pipefail turns into a failure.
+ledger_rows=$(grep -v '^#' "$repo/verification/bodiless-ledger.tsv")
+row=$(awk -F'\t' 'NR > 1 && $2 == "-" && $4 == "erased" { print; exit }' <<< "$ledger_rows")
 IFS=$'\t' read -r rfile _ rname _ _ <<< "$row"
 cp "$repo/verification/bodiless-ledger.tsv" "$work/tree/ledger.tsv"
 # Replace the signature with a defined one (a body that is itself bodiless-free).
@@ -73,6 +76,11 @@ expect_fail 'bad ledger header' "$work/tree" src ledger.tsv 'bad header'
 expect_fail 'duplicate ledger row' "$work/tree" src ledger.tsv 'duplicate row'
 rc=0; (cd "$work/tree" && bash "$gate" src missing.tsv) >/dev/null 2>&1 || rc=$?
 (( rc == 2 )) || { echo "FAIL: missing ledger gave exit $rc, want 2 (NOT RUN)" >&2; exit 1; }
+pass=$((pass + 1))
+printf 'Prose.\n\n> x : Nat\n' > "$work/tree/src/Lit.lidr"
+rc=0; (cd "$work/tree" && bash "$gate" src ledger.tsv) >/dev/null 2>"$work/stderr" || rc=$?
+(( rc == 2 )) && grep -qF 'literate Idris' "$work/stderr" || { echo "FAIL: a .lidr source gave exit $rc, want 2 (NOT RUN)" >&2; exit 1; }
+rm -f "$work/tree/src/Lit.lidr"
 pass=$((pass + 1))
 
 # 6. Layout hazards, checked against the detector's verdict for each name.

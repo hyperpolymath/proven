@@ -48,7 +48,10 @@ mapfile -d '' -t sources < <(find -L "$source_root" -type f -name '*.idr' -print
   | while IFS= read -r -d '' f; do printf '%s\t%s\0' "$(realpath -e -- "$f")" "$f"; done \
   | awk -v RS='\0' -v ORS='\0' -F'\t' '!seen[$1]++ { print $2 }')
 (( ${#sources[@]} > 0 )) || { echo "NOT RUN: no Idris2 sources under $source_root" >&2; exit 2; }
-if find -L "$source_root" -type f -name '*.lidr' | grep -q .; then
+# Capture, then test: under pipefail, `find | grep -q` can report a match as
+# a miss when grep exits early and find dies of SIGPIPE.
+literate=$(find -L "$source_root" -type f -name '*.lidr' -print)
+if [[ -n $literate ]]; then
   echo "NOT RUN: literate Idris (.lidr) under $source_root is not supported by the detector" >&2; exit 2
 fi
 
