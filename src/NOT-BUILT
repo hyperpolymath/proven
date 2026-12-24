@@ -32,4 +32,3 @@ Proven.FFI.Buffer|broken|Does not parse: a variable is named data, a reserved wo
 Proven.FFI.Echidna|broken|Does not parse
 Proven.FFI.LRU|broken|Defines its foreign functions twice
 Proven.FFI.Resource|broken|Defines its foreign functions twice
-SafeHistory|broken|The proof of clearIsEmpty does not compile

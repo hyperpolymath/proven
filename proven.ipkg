@@ -441,6 +441,7 @@ modules = Proven
         , Proven.SafeRedirect.Proofs
         , Proven.SafeSSH.Proofs
         , Proven.SafeSSRF.Proofs
+        , SafeHistory
         , SafeState
 
 depends = base >= 0.6.0
