@@ -13,6 +13,7 @@ import Data.List.Equalities
 import Decidable.Equality
 
 %default total
+%unbound_implicits off
 
 --------------------------------------------------------------------------------
 -- URL Parsing Properties
