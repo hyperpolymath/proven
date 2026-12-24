@@ -17,7 +17,6 @@ Proven.FFI.HeaderBorrow|alone|Checked by scripts/test-header-borrow.sh
 Proven.FFI.HeaderBoundary|alone|Checked by scripts/test-header-boundary.sh
 Proven.FFI.RefCBits8|alone|Checked by scripts/test-refc-decoder.sh
 
-Proven.SafeSemVer.Proofs|broken|17 errors. Has not compiled since it was added on 2026-03-30
 Proven.Callbacks|broken|registerCallback does not type-check
 Proven.FFI.Buffer|broken|Does not parse: a variable is named data, a reserved word
 Proven.FFI.Echidna|broken|Does not parse
