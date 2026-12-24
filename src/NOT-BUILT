@@ -25,7 +25,6 @@ Proven.SafeOTP.Proofs|broken|4 errors. Has not compiled since it was added on 20
 Proven.SafeRateLimiter.Proofs|broken|5 errors. Has not compiled since it was added on 2026-03-30
 Proven.SafeRBAC.Proofs|broken|7 errors. Has not compiled since it was added on 2026-03-30
 Proven.SafeSemVer.Proofs|broken|17 errors. Has not compiled since it was added on 2026-03-30
-Proven.SafeSRI.Proofs|broken|1 error. Has not compiled since it was added on 2026-03-30
 Proven.Callbacks|broken|registerCallback does not type-check
 Proven.FFI.Buffer|broken|Does not parse: a variable is named data, a reserved word
 Proven.FFI.Echidna|broken|Does not parse
