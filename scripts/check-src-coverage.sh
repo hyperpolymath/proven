@@ -32,15 +32,15 @@ state_of() {
   local out rc=0
   out=$(cd "$ROOT/src" && timeout "$LIMIT" "$IDRIS2" --no-color --total -p contrib -p network \
         --check "${1//.//}.idr" 2>&1) || rc=$?
-  if [ "$rc" -eq 124 ]; then echo "unanswered after $LIMIT seconds"
-  elif [ "$rc" -ne 0 ] || grep -q '^Error' <<<"$out"; then echo broken
+  if [[ "$rc" -eq 124 ]]; then echo "unanswered after $LIMIT seconds"
+  elif [[ "$rc" -ne 0 ]] || grep -q '^Error' <<<"$out"; then echo broken
   else echo alone; fi
 }
 
 main() {
   local names_only=$1 bad=0 work m state reason got
-  [ -f "$ROOT/proven.ipkg" ] || cannot_run "no proven.ipkg"
-  [ -f "$ROOT/src/NOT-BUILT" ] || cannot_run "no src/NOT-BUILT"
+  [[ -f "$ROOT/proven.ipkg" ]] || cannot_run "no proven.ipkg"
+  [[ -f "$ROOT/src/NOT-BUILT" ]] || cannot_run "no src/NOT-BUILT"
   work=$(mktemp -d)
   # shellcheck disable=SC2064 # work is known now
   trap "rm -rf '$work'" RETURN
@@ -51,8 +51,8 @@ main() {
   built_modules > "$work/built"
   sed '/^#/d; /^[[:space:]]*$/d' "$ROOT/src/NOT-BUILT" > "$work/list"
   cut -d'|' -f1 "$work/list" | sort > "$work/listed"
-  [ -s "$work/files" ] || cannot_run "no .idr file under src"
-  [ -s "$work/built" ] || cannot_run "no module read from proven.ipkg"
+  [[ -s "$work/files" ]] || cannot_run "no .idr file under src"
+  [[ -s "$work/built" ]] || cannot_run "no module read from proven.ipkg"
 
   while read -r m; do fault "$m is listed twice in src/NOT-BUILT"; done < <(uniq -d "$work/listed")
   while read -r m; do fault "$m is in proven.ipkg and in src/NOT-BUILT; take it out of one"
@@ -65,11 +65,11 @@ main() {
 
   while IFS='|' read -r m state reason; do
     case "$state" in alone|broken) ;; *) fault "$m: unknown state '$state'"; continue ;; esac
-    [ -n "$reason" ] || fault "$m: no reason given"
-    if [ "$names_only" = yes ] || [ ! -f "$ROOT/src/${m//.//}.idr" ]; then continue; fi
+    [[ -n "$reason" ]] || fault "$m: no reason given"
+    if [[ "$names_only" = yes ]] || [[ ! -f "$ROOT/src/${m//.//}.idr" ]]; then continue; fi
     got=$(state_of "$m")
-    if [ "$got" = "$state" ]; then echo "ok    $m is $state"
-    elif [ "$got" = alone ]; then fault "$m compiles now: take it off src/NOT-BUILT and add it to proven.ipkg"
+    if [[ "$got" = "$state" ]]; then echo "ok    $m is $state"
+    elif [[ "$got" = alone ]]; then fault "$m compiles now: take it off src/NOT-BUILT and add it to proven.ipkg"
     else fault "$m is listed as $state, but is $got"; fi
   done < "$work/list"
 
@@ -100,10 +100,10 @@ SH
     printf '# note\n\nP.Prog|alone|program\nP.Bad|broken|why\nP.Bad0|broken|why\n' > "$t/r/src/NOT-BUILT"
   }
   expect() { # name, expected exit, text that must appear
-    local rc=0 out
+    local name=$1 want=$2 text=$3 rc=0 out
     out=$(ROOT="$t/r" IDRIS2=${COMPILER:-$t/idris2} LIMIT=1 bash "${BASH_SOURCE[0]}" 2>&1) || rc=$?
-    if [ "$rc" -eq "$2" ] && grep -qF -- "$3" <<<"$out"; then echo "ok    $1"
-    else echo "FAIL  $1: exit $rc, wanted $2 and '$3'"; echo "$out"; fails=1; fi
+    if [[ "$rc" -eq "$want" ]] && grep -qF -- "$text" <<<"$out"; then echo "ok    $name"
+    else echo "FAIL  $name: exit $rc, wanted $want and '$text'"; echo "$out"; fails=1; fi
   }
   fresh; expect "everything accounted for" 0 "5 files under src: 2 built, 3 listed"
   fresh; echo '-- OK' > "$t/r/src/P/New.idr"; expect "a new file nobody builds" 1 "P.New: nothing builds it"
@@ -119,7 +119,7 @@ SH
   fresh; sed -i 's/P.Bad|broken/P.Bad|fine/' "$t/r/src/NOT-BUILT"; expect "an unknown state" 1 "P.Bad: unknown state"
   fresh; rm "$t/r/src/NOT-BUILT"; expect "no list" 2 "cannot run"
   fresh; COMPILER=/no/such/idris2 expect "no compiler" 2 "cannot run"
-  [ "$fails" -eq 0 ] && echo "self-test: 14 of 14 as expected"
+  [[ "$fails" -eq 0 ]] && echo "self-test: 14 of 14 as expected"
 }
 
 case "${1:-}" in
