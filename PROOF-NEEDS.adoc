@@ -304,18 +304,50 @@ in PR#57). Other modules require deeper triage.
 
 === Honestly proven (carried forward, Proofs.idr re-audited 2026-05-20)
 
-39 directories: SafeAPIKey, SafeArgs, SafeBase64, SafeCORS, SafeCSP,
-SafeCSRF, SafeCSV, SafeContentType, SafeCookie, SafeCrypto, SafeEmail,
-SafeEnv, SafeFile, SafeHSTS, SafeHTTP, SafeHeader, SafeHtml, SafeJWT,
-SafeJson, SafeMath, SafeNetwork, SafeOTP, SafePassword, SafePath,
-SafeRBAC, SafeRateLimiter, SafeRecord, SafeRedirect, SafeRegex, SafeSQL,
-SafeSRI, SafeSSRF, SafeSemVer, SafeShell, SafeString, SafeTOML, SafeUrl,
-SafeXML, SafeYAML — *plus* SafeOrdering (single-file, one discharged
-theorem). Their `+Proofs.idr+` bodies were re-audited 2026-05-20 under
-standards#158 Fork A: of the 39 directory-form modules, 6 are clean
-(zero bodyless decls), 28 had bodyless decls now annotated as explicit
-OWED, 5 had only fully-discharged proofs already. No silent postulates
-remain.
+29 directories, whose `+Proofs.idr+` compiles on main as of 2026-12-24:
+SafeAPIKey, SafeArgs, SafeBase64, SafeCORS, SafeCSV, SafeContentType,
+SafeCookie, SafeCrypto, SafeEmail, SafeEnv, SafeFile, SafeHTTP,
+SafeHeader, SafeHtml, SafeJWT, SafeJson, SafeMath, SafeNetwork,
+SafePassword, SafePath, SafeRecord, SafeRedirect, SafeRegex, SafeSQL,
+SafeString, SafeTOML, SafeUrl, SafeXML, SafeYAML — *plus* SafeOrdering
+(single-file, one discharged theorem).
+
+"`Compiles`" does not mean that every statement is proved. Statements marked
+OWED have no proof.
+
+==== Listed here until 2026-12-24, but the proof file does not compile
+
+This section listed 39 directories. For nine of them the proof file does not
+compile on main, so nothing in that file counts as proved. The re-audit of
+2026-05-20 counted statements without a body. It missed files that do not
+compile.
+
+[cols="1,1,3",options="header"]
+|===
+|Module |Errors |Since
+|SafeCSP |5 |2026-03-30, the commit that added the file (`+23f4a429+`)
+|SafeCSRF |1 |the same
+|SafeHSTS |11 |the same
+|SafeOTP |4 |the same
+|SafeRBAC |7 |the same
+|SafeRateLimiter |5 |the same
+|SafeSRI |1 |the same
+|SafeSemVer |17 |the same
+|SafeShell |2 |the same. Repaired in hyperpolymath/proven#256
+|===
+
+One more, SafeSSRF, is not known: its proof file was still being checked when a
+time limit stopped it, with no error and no result.
+
+*How it was checked.* Idris2 0.8.0, on main at `+57afe21c+`, one file at a time
+from `+src+`: `+idris2 -p contrib -p network -p linear --check
+Proven/<Module>/Proofs.idr+`. A file fails if the exit code is not 0 or an
+`+Error:+` line is printed. "`Errors`" counts the `+Error:+` lines. "`Since`" was
+found by running the same check, without `+-p linear+`, on the commit that added
+the file. Later versions were sampled, not all checked; every one sampled failed.
+
+*Why nothing noticed.* `+proven.ipkg+` does not list these files, so the package
+build and the proof check in `+idris2-ci.yml+` never read them.
 
 === Stubs — proof absence disguised as presence (CRITICAL) — _now empty_
 
