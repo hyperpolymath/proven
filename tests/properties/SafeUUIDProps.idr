@@ -174,4 +174,23 @@ runUUIDProperties = do
      versionOf "550e8400-e29b-f1d4-a716-446655440000" == Just (Unknown 15) &&
      -- hypatia: allow-next-line uuid/external -- UUID parser interoperability or rejection test vector, not an estate identifier
      versionOf "550e8400-e29b-91d4-a716-446655440000" == Just (Unknown 9))
+  check "formatUpper and formatURN render an uppercase-parsed UUID; formatCompact drops hyphens"
+    -- hypatia: allow-next-line uuid/external -- UUID parser interoperability or rejection test vector, not an estate identifier
+    (map formatUpper (Proven.SafeUUID.parse "550E8400-E29B-41D4-A716-446655440000")
+       -- hypatia: allow-next-line uuid/external -- UUID parser interoperability or rejection test vector, not an estate identifier
+       == Just "550E8400-E29B-41D4-A716-446655440000" &&
+     -- hypatia: allow-next-line uuid/external -- UUID parser interoperability or rejection test vector, not an estate identifier
+     map formatURN (Proven.SafeUUID.parse "550E8400-E29B-41D4-A716-446655440000")
+       -- hypatia: allow-next-line uuid/external -- UUID parser interoperability or rejection test vector, not an estate identifier
+       == Just "urn:uuid:550e8400-e29b-41d4-a716-446655440000" &&
+     map formatCompact (Proven.SafeUUID.parse v4Sample) == Just "550e8400e29b41d4a716446655440000")
+  check "compare orders ...0001 before ...0002; separately parsed equal UUIDs compare EQ"
+    -- hypatia: allow-next-line uuid/external -- UUID nil/max or ordered-value test vector, not an estate identifier
+    (case (Proven.SafeUUID.parse "00000000-0000-0000-0000-000000000001",
+           -- hypatia: allow-next-line uuid/external -- UUID nil/max or ordered-value test vector, not an estate identifier
+           Proven.SafeUUID.parse "00000000-0000-0000-0000-000000000002",
+           Proven.SafeUUID.parse v4Sample, Proven.SafeUUID.parse v4Sample) of
+       (Just u1, Just u2, Just a, Just b) =>
+         compare u1 u2 == LT && compare u2 u1 == GT && compare a b == EQ
+       _ => False)
   putStrLn ""

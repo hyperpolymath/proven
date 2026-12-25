@@ -4,6 +4,7 @@ module SafeCurrencyProps
 
 import Proven.Core
 import Proven.SafeCurrency
+import KnownDefects
 import Data.List
 import Data.String
 import System
@@ -57,6 +58,10 @@ prop_correctDecimalPlaces = Refl
 prop_jpyZeroDecimals : minorUnits JPY = 0
 prop_jpyZeroDecimals = Refl
 
+||| EUR has 2 decimal places (ISO 4217). Moved from SafeCurrencyUnit.
+prop_eurTwoDecimals : minorUnits EUR = 2
+prop_eurTwoDecimals = Refl
+
 --------------------------------------------------------------------------------
 -- Outstanding obligations
 --------------------------------------------------------------------------------
@@ -105,4 +110,29 @@ runCurrencyProperties = do
   check "mixed-currency add and subtract refused on corpus"
     (all (\a => add (fromMinor a USD) (fromMinor a JPY) == Nothing &&
                 subtract (fromMinor a USD) (fromMinor a EUR) == Nothing) amounts)
+  -- Moved from tests/unit/SafeCurrencyUnit.idr (old API `money`,
+  -- `subtractMoney`, `formatMoney`, `compareMoney`, `getSymbol`, ...).
+  putStrLn "prop_eurTwoDecimals: PASS (proven by type)"
+  check "fromMinor stores amount and currency: 100 USD; 0 EUR is zero"
+    ((fromMinor 100 USD).amount == 100 && (fromMinor 100 USD).currency == USD &&
+     isZero (fromMinor 0 EUR) && (fromMinor 0 EUR).currency == EUR)
+  check "same-currency subtract and scalar multiply: 100 - 50 = 50 USD, 100 * 2 = 200 USD"
+    (subtract (fromMinor 100 USD) (fromMinor 50 USD) == Just (fromMinor 50 USD) &&
+     multiply (fromMinor 100 USD) 2.0 == fromMinor 200 USD)
+  check "format 12345 minor units USD -> $123.45" (format (fromMinor 12345 USD) == "$123.45")
+  check "divide 100 USD by 2 -> 50 USD; divide by 0 refused"
+    (divide (fromMinor 100 USD) 2.0 == Just (fromMinor 50 USD) &&
+     divide (fromMinor 100 USD) 0.0 == Nothing)
+  check "compare same currency: 100 < 200, 200 > 100, 100 = 100 (USD)"
+    (Proven.SafeCurrency.compare (fromMinor 100 USD) (fromMinor 200 USD) == Just LT &&
+     Proven.SafeCurrency.compare (fromMinor 200 USD) (fromMinor 100 USD) == Just GT &&
+     Proven.SafeCurrency.compare (fromMinor 100 USD) (fromMinor 100 USD) == Just EQ)
+  check "format uses the currency symbol for EUR and GBP"
+    (isPrefixOf "\x20AC" (format (fromMinor 100 EUR)) && isPrefixOf "\xA3" (format (fromMinor 100 GBP)))
+  -- Moved from the retired unit file; each reproduces a library defect
+  -- today and is a strict expected failure (see KnownDefects).
+  knownDefect CurrencyFormatIgnoresPrecision "format 1000 JPY -> yen sign then 1000 (no decimals)"
+    (format (fromMinor 1000 JPY) == "\xA5" ++ "1000")
+  knownDefect CurrencyAllocateDropsRemainder "allocate [1,1,1] of 100 USD cents -> [34,33,33]"
+    (map (map (.amount)) (allocate [1, 1, 1] (fromMinor 100 USD)) == Just [34, 33, 33])
   putStrLn ""

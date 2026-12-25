@@ -63,6 +63,11 @@ cookieHas : (Cookie -> Bool) -> CookieResult Cookie -> Bool
 cookieHas p (Ok c) = p c
 cookieHas _ (Err _) = False
 
+||| The (name, value) pairs of a parsed Cookie header, if it parsed.
+private
+pairsOf : CookieResult Cookies -> Maybe (List (String, String))
+pairsOf r = map (map (\c => (c.name.name, c.value.value))) (resultToMaybe r)
+
 ||| Test runner for cookie properties
 export
 runCookieProperties : IO ()
@@ -112,4 +117,30 @@ runCookieProperties = do
   check "a negative Max-Age set directly on the record is still rendered as 0"
     (cookieHas (\c => not (isInfixOf "Max-Age=-" (build c)))
                (cookieWith "name" "value" ({ maxAge := Just (-30) } defaultAttributes)))
+  -- Moved from tests/unit/SafeCookieUnit.idr. There is no single-cookie
+  -- `parseCookie`; `parse` reads a request Cookie header.
+  check "parse single pairs: name=value, session=abc123, data=hello%20world, session=xyz789"
+    (pairsOf (parse "name=value") == Just [("name", "value")] &&
+     pairsOf (parse "session=abc123") == Just [("session", "abc123")] &&
+     pairsOf (parse "data=hello%20world") == Just [("data", "hello%20world")] &&
+     pairsOf (parse "session=xyz789") == Just [("session", "xyz789")])
+  check "parse rejects a pair with an empty name: =value" (isErr (parse "=value"))
+  -- Corrected expectations: the header parser reads an empty header as no
+  -- cookies, and a pair without '=' as a name with an empty value
+  -- (SafeCookie.Parser.parseCookieHeader: `if null rest then mkCookie .. ""`).
+  check "parse: empty header -> no cookies; noequals -> name noequals with empty value"
+    (pairsOf (parse "") == Just [] && pairsOf (parse "noequals") == Just [("noequals", "")])
+  check "parse session=abc; user=john; theme=dark -> 3 cookies; session, user found; missing absent"
+    (case resultToMaybe (parse "session=abc; user=john; theme=dark") of
+       Just cs => length cs == 3 && getCookieValue cs "session" == Just "abc" &&
+                  getCookieValue cs "user" == Just "john" && not (hasCookie cs "missing")
+       Nothing => False)
+  check "Path, Domain, Secure, HttpOnly, SameSite=Strict, Max-Age=3600 cookie builds with all attributes"
+    (cookieHas (\c => build c == "session=abc123; Domain=example.com; Path=/; Max-Age=3600; Secure; HttpOnly; SameSite=Strict")
+       (cookieWith "session" "abc123"
+          (withMaxAge 3600 (withSameSite Strict (withHttpOnly (withSecure
+            (withDomain "example.com" (withPath "/" bareAttrs))))))))
+  check "Secure + HttpOnly + SameSite=Strict cookie accepted (isSecureCookie, preventsCsrf)"
+    (cookieHas (\c => isSecureCookie c.attributes && preventsCsrf c.attributes)
+       (cookieWith "session" "xyz" (withSameSite Strict (withHttpOnly (withSecure bareAttrs)))))
   putStrLn ""

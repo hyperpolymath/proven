@@ -110,4 +110,32 @@ runPathProperties = do
      getExtension "/a/b/archive.tar.gz" == Just "gz")
   check "no extension gives Nothing"
     (isNothing (getExtension "file") && isNothing (getExtension "/a/b/file"))
+  -- Moved from the retired tests/unit/SafePathUnit.idr. Its old parsePath
+  -- rejected `..`; here validatePath resolves `..` (see the header), so the
+  -- traversal inputs are checked against containsTraversal and against
+  -- validatePath's resolution, which cannot climb above the root.
+  check "leading ./ is normalised away: ./relative/path validates to relative/path"
+    (validatesTo "./relative/path" "relative/path")
+  check "traversal inputs flagged by containsTraversal: ../../../etc/passwd, /home/../../../etc/shadow, .."
+    (containsTraversal (parsePath "../../../etc/passwd") &&
+     containsTraversal (parsePath "/home/../../../etc/shadow") &&
+     containsTraversal (parsePath ".."))
+  check "validatePath clamps an absolute path's excess .. at the root"
+    (validatesTo "/home/../../../etc/shadow" "/etc/shadow")
+  let report = parsePath "/home/user/documents/report.pdf"
+  check "components of /home/user/documents/report.pdf: parent, fileName, stem"
+    (toString (parent report) == "/home/user/documents" &&
+     fileName report == Just "report.pdf" && stem report == Just "report")
+  check "joining onto a base with a trailing slash"
+    (safeJoinPaths "/home/user/" "file.txt" == Just "/home/user/file.txt")
+  check "normalisation resolves . components: /home/./user/. -> /home/user"
+    (normalizePath "/home/./user/." == "/home/user")
+  check "matchGlob: *.txt matches file.txt not file.pdf; file?.txt matches file1.txt"
+    (matchGlob "*.txt" "file.txt" && not (matchGlob "*.txt" "file.pdf") &&
+     matchGlob "file?.txt" "file1.txt")
+  check "matchPathGlob: **/*.rs matches src/main.rs"
+    (matchPathGlob "**/*.rs" "src/main.rs")
+  check "isSafePath rejects a NUL byte and accepts a normal path"
+    (not (isSafePath (parsePath "/path\0/file")) &&
+     isSafePath (parsePath "/home/user/safe.txt"))
   putStrLn ""
