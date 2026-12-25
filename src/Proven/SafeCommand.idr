@@ -33,17 +33,23 @@ public export
 isValidCommandChar : Char -> Bool
 isValidCommandChar c = not (c `elem` forbiddenCommandChars)
 
+||| Check the start of a command name: not empty, no '-' (flag injection) and
+||| no '..' (path traversal).
+public export
+startsAsName : String -> Bool
+startsAsName s = case strM s of
+  StrNil => False
+  StrCons '-' _ => False
+  StrCons '.' rest => case strM rest of
+    StrCons '.' _ => False
+    _ => True
+  StrCons _ _ => True
+
 ||| Check if string is valid command name
 ||| Must not be empty, must not contain forbidden chars, must not start with -
 public export
 isValidCommandName : String -> Bool
-isValidCommandName s = case strM s of
-  StrNil => False
-  StrCons '-' _ => False  -- Prevent flag injection
-  StrCons '.' rest => case strM rest of
-    StrCons '.' _ => False  -- Prevent .. path traversal
-    _ => all isValidCommandChar (unpack s)
-  StrCons _ _ => all isValidCommandChar (unpack s)
+isValidCommandName s = startsAsName s && all isValidCommandChar (unpack s)
 
 --------------------------------------------------------------------------------
 -- Core Command Types

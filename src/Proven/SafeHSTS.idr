@@ -11,10 +11,29 @@ import Data.Nat
 
 %default total
 
-||| Minimum max-age for HSTS preload (1 year = 31536000 seconds)
-public export
-PreloadMinAge : Nat
-PreloadMinAge = 31536000
+-- A namespace of its own hides the number from every other one, the proofs in
+-- Proven.SafeHSTS.Proofs included. Idris2 compares a Nat one step at a time, so
+-- a proof that saw the number would count to 31536000. It uses these facts.
+namespace PreloadAge
+  ||| Minimum max-age for HSTS preload (1 year = 31536000 seconds)
+  export
+  PreloadMinAge : Nat
+  PreloadMinAge = 31536000
+
+  ||| The preload minimum is 1 year, in seconds.
+  export
+  preloadMinAgeIsOneYear : PreloadMinAge = 31536000
+  preloadMinAgeIsOneYear = Refl
+
+  ||| One year is not less than a day.
+  export
+  yearNotBelowDay : (PreloadMinAge < 86400) = False
+  yearNotBelowDay = Refl
+
+  ||| Two years are not less than a day.
+  export
+  twoYearsNotBelowDay : (PreloadMinAge + PreloadMinAge < 86400) = False
+  twoYearsNotBelowDay = Refl
 
 ||| HSTS configuration
 public export
@@ -27,12 +46,12 @@ record HSTSConfig where
 ||| Default HSTS (1 year, subdomains, no preload)
 public export
 defaultHSTS : HSTSConfig
-defaultHSTS = MkHSTSConfig 31536000 True False
+defaultHSTS = MkHSTSConfig PreloadMinAge True False
 
 ||| Preload-ready HSTS (2 years, subdomains, preload)
 public export
 preloadHSTS : HSTSConfig
-preloadHSTS = MkHSTSConfig 63072000 True True
+preloadHSTS = MkHSTSConfig (PreloadMinAge + PreloadMinAge) True True
 
 ||| Render HSTS header value
 public export

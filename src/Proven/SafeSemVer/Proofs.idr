@@ -11,6 +11,7 @@ import Data.Nat
 import Data.List
 
 %default total
+%unbound_implicits off
 
 --------------------------------------------------------------------------------
 -- Bump Operation Properties
@@ -19,68 +20,68 @@ import Data.List
 ||| bumpMajor clears prerelease tags (SemVer spec section 8).
 public export
 bumpMajorClearsPre : (v : SemVer) -> (bumpMajor v).prerelease = []
-bumpMajorClearsPre _ = Refl
+bumpMajorClearsPre (MkSemVer _ _ _ _ _) = Refl
 
 ||| bumpMinor clears prerelease tags (SemVer spec section 7).
 public export
 bumpMinorClearsPre : (v : SemVer) -> (bumpMinor v).prerelease = []
-bumpMinorClearsPre _ = Refl
+bumpMinorClearsPre (MkSemVer _ _ _ _ _) = Refl
 
 ||| bumpPatch clears prerelease tags (SemVer spec section 6).
 public export
 bumpPatchClearsPre : (v : SemVer) -> (bumpPatch v).prerelease = []
-bumpPatchClearsPre _ = Refl
+bumpPatchClearsPre (MkSemVer _ _ _ _ _) = Refl
 
 ||| bumpMajor clears build metadata.
 public export
 bumpMajorClearsBuild : (v : SemVer) -> (bumpMajor v).build = []
-bumpMajorClearsBuild _ = Refl
+bumpMajorClearsBuild (MkSemVer _ _ _ _ _) = Refl
 
 ||| bumpMinor clears build metadata.
 public export
 bumpMinorClearsBuild : (v : SemVer) -> (bumpMinor v).build = []
-bumpMinorClearsBuild _ = Refl
+bumpMinorClearsBuild (MkSemVer _ _ _ _ _) = Refl
 
 ||| bumpPatch clears build metadata.
 public export
 bumpPatchClearsBuild : (v : SemVer) -> (bumpPatch v).build = []
-bumpPatchClearsBuild _ = Refl
+bumpPatchClearsBuild (MkSemVer _ _ _ _ _) = Refl
 
 ||| bumpMajor resets minor to 0.
 public export
 bumpMajorResetsMinor : (v : SemVer) -> (bumpMajor v).minor = 0
-bumpMajorResetsMinor _ = Refl
+bumpMajorResetsMinor (MkSemVer _ _ _ _ _) = Refl
 
 ||| bumpMajor resets patch to 0.
 public export
 bumpMajorResetsPatch : (v : SemVer) -> (bumpMajor v).patch = 0
-bumpMajorResetsPatch _ = Refl
+bumpMajorResetsPatch (MkSemVer _ _ _ _ _) = Refl
 
 ||| bumpMinor resets patch to 0.
 public export
 bumpMinorResetsPatch : (v : SemVer) -> (bumpMinor v).patch = 0
-bumpMinorResetsPatch _ = Refl
+bumpMinorResetsPatch (MkSemVer _ _ _ _ _) = Refl
 
 ||| bumpMajor increments major.
 public export
 bumpMajorIncrements : (v : SemVer) -> (bumpMajor v).major = S v.major
-bumpMajorIncrements _ = Refl
+bumpMajorIncrements (MkSemVer _ _ _ _ _) = Refl
 
 ||| bumpMinor increments minor.
 public export
 bumpMinorIncrements : (v : SemVer) -> (bumpMinor v).minor = S v.minor
-bumpMinorIncrements _ = Refl
+bumpMinorIncrements (MkSemVer _ _ _ _ _) = Refl
 
 ||| bumpPatch increments patch.
 public export
 bumpPatchIncrements : (v : SemVer) -> (bumpPatch v).patch = S v.patch
-bumpPatchIncrements _ = Refl
+bumpPatchIncrements (MkSemVer _ _ _ _ _) = Refl
 
 ||| bumpMajor preserves major field identity after decrement:
 ||| S of the original is the new major.
 public export
 bumpMajorPreservesMajor : (v : SemVer) -> (bumpMajor v).major = S v.major
-bumpMajorPreservesMajor _ = Refl
+bumpMajorPreservesMajor (MkSemVer _ _ _ _ _) = Refl
 
 --------------------------------------------------------------------------------
 -- Stability Properties
@@ -95,20 +96,20 @@ zeroMajorNotStable v prf = rewrite prf in Refl
 ||| S 0 = 1, so (bumpMajor v).major >= 1.
 public export
 bumpFromZeroGivesOne : (v : SemVer) -> v.major = 0 -> (bumpMajor v).major = 1
-bumpFromZeroGivesOne v prf = rewrite prf in Refl
+bumpFromZeroGivesOne (MkSemVer _ _ _ _ _) prf = cong S prf
 
 ||| Bumped versions are not prereleases (prerelease list is cleared).
 public export
 bumpMajorNotPrerelease : (v : SemVer) -> isPrerelease (bumpMajor v) = False
-bumpMajorNotPrerelease _ = Refl
+bumpMajorNotPrerelease (MkSemVer _ _ _ _ _) = Refl
 
 public export
 bumpMinorNotPrerelease : (v : SemVer) -> isPrerelease (bumpMinor v) = False
-bumpMinorNotPrerelease _ = Refl
+bumpMinorNotPrerelease (MkSemVer _ _ _ _ _) = Refl
 
 public export
 bumpPatchNotPrerelease : (v : SemVer) -> isPrerelease (bumpPatch v) = False
-bumpPatchNotPrerelease _ = Refl
+bumpPatchNotPrerelease (MkSemVer _ _ _ _ _) = Refl
 
 --------------------------------------------------------------------------------
 -- Prerelease Identifier Ordering Properties
@@ -128,18 +129,20 @@ alphaAfterNumeric _ _ = Refl
 -- Compatibility Properties
 --------------------------------------------------------------------------------
 
-||| OWED: a stable version is compatible with itself. By definition
-||| `isCompatible v v = v.major == v.major && isStable v && isStable v`,
-||| which under the `isStable v = True` hypothesis reduces to
-||| `v.major == v.major`. Held back by Idris2 0.8.0 not reducing the
-||| `Nat` `Eq` `(==)` reflexive case `n == n = True` to `True` by Refl
-||| alone for an abstract `n : Nat` (the `Eq Nat` instance is defined
-||| by structural recursion, so a `Nat`-induction lemma is needed).
-||| Discharge once a reusable `eqNatRefl : (n : Nat) -> (n == n) = True`
-||| lemma is available in `Data.Nat`, or refactor `isCompatible` to use
-||| `decEq` or `compare ... = EQ` form.
+||| Every number equals itself.
+equalsSelf : (n : Nat) -> (n == n) = True
+equalsSelf 0 = Refl
+equalsSelf (S n) = equalsSelf n
+
+||| Three tests that hold, hold together.
+allThree : (a, b, c : Bool) -> a = True -> b = True -> c = True -> (a && (b && c)) = True
+allThree _ _ _ Refl Refl Refl = Refl
+
+||| A stable version is compatible with itself.
 public export
-0 compatibleWithSelf : (v : SemVer) -> isStable v = True -> isCompatible v v = True
+compatibleWithSelf : (v : SemVer) -> isStable v = True -> isCompatible v v = True
+compatibleWithSelf v stable =
+  allThree (v.major == v.major) (isStable v) (isStable v) (equalsSelf v.major) stable stable
 
 ||| OWED: `satisfiesGTE` is reflexive — every version satisfies `>=`
 ||| itself. By definition `satisfiesGTE v v = compare v v /= LT`, so
@@ -154,3 +157,22 @@ public export
 ||| chained through `comparePre`.
 public export
 0 satisfiesGTERefl : (v : SemVer) -> satisfiesGTE v v = True
+
+||| A number compares equal to itself.
+compareNatSelf : (n : Nat) -> compare n n = EQ
+compareNatSelf 0 = Refl
+compareNatSelf (S n) = compareNatSelf n
+
+||| The part of `satisfiesGTERefl` that can be proved: a release version,
+||| one with no prerelease tags, satisfies `>=` itself. The statement above
+||| also covers prerelease tags. Text tags are compared by a primitive that
+||| Idris2 does not compute on a variable, and the tag-list comparison is
+||| local to the `Ord SemVer` instance, so a proof file cannot name it.
+public export
+satisfiesGTEReflRelease : (major, minor, patch : Nat) -> (build : List String) ->
+                          satisfiesGTE (MkSemVer major minor patch [] build)
+                                       (MkSemVer major minor patch [] build) = True
+satisfiesGTEReflRelease major minor patch build =
+  rewrite compareNatSelf major in
+  rewrite compareNatSelf minor in
+  rewrite compareNatSelf patch in Refl
