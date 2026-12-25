@@ -50,6 +50,14 @@ digits8Divisor = Refl
 ||| Discharge once a `Data.String` / `Data.Char` reflective tactic is
 ||| available, or by introducing a class-(J) `charEqRefl` axiom and a
 ||| per-list induction lemma over `go`.
+|||
+||| Checked 2026-12-25: no proof and no counterexample. Two things stand in
+||| the way, and neither is a missing library lemma. `==` on `Char` is a
+||| primitive that Idris2 does not compute on a variable, so `c == c = True`
+||| has no proof without an axiom. And the loop `go` is local to the
+||| function, so a proof file cannot name it to do the induction. Closing
+||| this needs `go` moved to the top level of the run-time module and one
+||| stated assumption about `Char`; both are outside a proof-only change.
 export
 0 constantTimeCompareRefl : (s : String) -> constantTimeCompare s s = True
 
@@ -93,22 +101,10 @@ emptyStringsEqual = Refl
 ||| the `||`.
 export
 0 codeValidatesAgainstSelf : (code : OTPCode) -> validateTOTPCode code [code] = True
-codeValidatesAgainstSelf code = rewrite constantTimeCompareRefl code.code in Refl
 
-||| OWED: TOTP validation accepts a code if it matches anywhere in
-||| the candidate list. By definition `validateTOTPCode code codes =
-||| any (\e => constantTimeCompare code.code e.code) codes`, so this
-||| is literally the hypothesis — a statement of the function's
-||| extensional equality with its body.
-|||
-||| Held back by Idris2 0.8.0 not eta-reducing the lambda inside `any`
-||| at the type level for an abstract `codes : List OTPCode` —
-||| `any p xs = True` does not normalise to its body without case
-||| analysis on `xs`. Compounded by the same String-FFI opacity in
-||| `constantTimeCompare` underneath. Discharge by induction on
-||| `codes` (a one-line `Refl` for the `[]` impossibility plus a
-||| `rewrite` step for `_ :: _`), once a `Data.List.any` extensionality
-||| lemma is in `contrib` — or inline the induction here.
+||| TOTP validation accepts a code that matches anywhere in the candidate
+||| list. Proved: `validateTOTPCode` unfolds to exactly the hypothesis, so
+||| the proof is the hypothesis. Was OWED until 2026-12-25.
 export
 codeInListValidates : (code : OTPCode) -> (codes : List OTPCode) ->
                         any (\e => constantTimeCompare code.code e.code) codes = True ->
@@ -127,7 +123,6 @@ codeInListValidates _ _ prf = prf
 ||| follows immediately once `constantTimeCompareRefl` is in scope.
 export
 0 identicalHOTPValid : (code : OTPCode) -> validateHOTPCode code code = True
-identicalHOTPValid code = constantTimeCompareRefl code.code
 
 ||| Validation against empty list always fails.
 public export
@@ -174,3 +169,22 @@ emptySecretRejected with (choose (length (the (List Nat) []) >= MinSecretBytes))
 public export
 minSecretIs16 : MinSecretBytes = 16
 minSecretIs16 = Refl
+
+--------------------------------------------------------------------------------
+-- What follows from reflexivity
+--------------------------------------------------------------------------------
+
+||| `codeValidatesAgainstSelf` follows from reflexivity of
+||| `constantTimeCompare`. Proved. Reflexivity is taken as an argument
+||| here, so this rests on nothing that is OWED; `codeValidatesAgainstSelf`
+||| itself stays OWED until `constantTimeCompareRefl` has a proof.
+public export
+codeValidatesAgainstSelfFrom : ((s : String) -> constantTimeCompare s s = True) ->
+                               (code : OTPCode) -> validateTOTPCode code [code] = True
+codeValidatesAgainstSelfFrom refl code = rewrite refl code.code in Refl
+
+||| `identicalHOTPValid` follows from reflexivity in the same way.
+public export
+identicalHOTPValidFrom : ((s : String) -> constantTimeCompare s s = True) ->
+                         (code : OTPCode) -> validateHOTPCode code code = True
+identicalHOTPValidFrom refl code = refl code.code

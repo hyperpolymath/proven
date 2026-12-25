@@ -54,6 +54,14 @@ import Data.List
 ||| refactor `constantTimeEqual` to operate on a `Vect n Char`
 ||| directly so the length-equality and per-character comparison are
 ||| both type-level structural.
+|||
+||| Checked 2026-12-25: no proof and no counterexample. Two things stand in
+||| the way, and neither is a missing library lemma. `==` on `Char` is a
+||| primitive that Idris2 does not compute on a variable, so `c == c = True`
+||| has no proof without an axiom. And the loop `go` is local to the
+||| function, so a proof file cannot name it to do the induction. Closing
+||| this needs `go` moved to the top level of the run-time module and one
+||| stated assumption about `Char`; both are outside a proof-only change.
 public export
 0 constantTimeEqRefl : (s : String) -> constantTimeEqual s s = True
 
@@ -151,7 +159,6 @@ public export
 ||| then `constantTimeEqRefl (tokenString tok)`.
 public export
 0 tokenValidatesSelf : (tok : CSRFToken) -> validateToken tok (tokenString tok) = True
-tokenValidatesSelf tok = constantTimeEqRefl (tokenString tok)
 
 ||| OWED: `validateDoubleSubmit (MkDoubleSubmit val val) = True` for
 ||| every `val : String`. By unfolding,
@@ -170,7 +177,6 @@ tokenValidatesSelf tok = constantTimeEqRefl (tokenString tok)
 public export
 0 identicalDoubleSubmitValid : (val : String) ->
                                validateDoubleSubmit (MkDoubleSubmit val val) = True
-identicalDoubleSubmitValid val = constantTimeEqRefl val
 
 ||| Two tests do not hold together if the first fails.
 notWithoutFirst : (a, b : Bool) -> a = False -> (a && b) = False
@@ -216,3 +222,23 @@ wrongSessionFails : (session : SessionCSRF) ->
                     validateSessionToken session wrongId submittedToken = False
 wrongSessionFails session wrongId submittedToken prf =
   rewrite prf in Refl
+
+--------------------------------------------------------------------------------
+-- What follows from reflexivity
+--------------------------------------------------------------------------------
+
+||| `tokenValidatesSelf` follows from reflexivity of `constantTimeEqual`.
+||| Proved. Reflexivity is taken as an argument here, so this rests on
+||| nothing that is OWED; `tokenValidatesSelf` itself stays OWED until
+||| `constantTimeEqRefl` has a proof.
+public export
+tokenValidatesSelfFrom : ((s : String) -> constantTimeEqual s s = True) ->
+                         (tok : CSRFToken) -> validateToken tok (tokenString tok) = True
+tokenValidatesSelfFrom refl tok = refl (tokenString tok)
+
+||| `identicalDoubleSubmitValid` follows from reflexivity in the same way.
+public export
+identicalDoubleSubmitValidFrom : ((s : String) -> constantTimeEqual s s = True) ->
+                                 (val : String) ->
+                                 validateDoubleSubmit (MkDoubleSubmit val val) = True
+identicalDoubleSubmitValidFrom refl val = refl val
