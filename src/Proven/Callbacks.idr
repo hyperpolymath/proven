@@ -83,6 +83,12 @@ eventTypePositive RetryAttempt       = Oh
 eventTypePositive CryptoOperation    = Oh
 eventTypePositive CustomEvent        = Oh
 
+||| Property: the handle inside a validated handle is never zero, so
+||| `unregisterCallback` cannot be asked to remove "no callback".
+public export
+rawHandleNonZero : (vh : ValidHandle) -> So (rawHandle vh /= 0)
+rawHandleNonZero (MkValidHandle h {prf}) = prf
+
 --------------------------------------------------------------------------------
 -- Safe Registration API
 --------------------------------------------------------------------------------
@@ -91,8 +97,9 @@ eventTypePositive CustomEvent        = Oh
 ||| This is the safe wrapper around the FFI registration function.
 ||| Fails if the registry is full or the callback function is null.
 export
-registerCallback : EventType -> AnyPtr -> AnyPtr -> IO (Either CallbackError (Registered et))
-registerCallback {et} eventType callbackFn context = do
+registerCallback : (eventType : EventType) -> AnyPtr -> AnyPtr ->
+                   IO (Either CallbackError (Registered eventType))
+registerCallback eventType callbackFn context = do
   h <- primIO $ prim__callbackRegister (eventTypeToInt eventType) callbackFn context
   if h == 0
     then pure (Left (RegistrationFailed "Registry full or null callback"))

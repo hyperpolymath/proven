@@ -13,6 +13,7 @@ import Data.Nat
 import Data.List
 
 %default total
+%unbound_implicits off
 
 --------------------------------------------------------------------------------
 -- Token Bucket Initialization Properties
@@ -46,24 +47,51 @@ newBucketStartsAtZero _ _ = Refl
 -- Token Bucket Acquisition Properties
 --------------------------------------------------------------------------------
 
+||| Every Nat is at least 0.
+anyAtLeastZero : (n : Nat) -> (n >= 0) = True
+anyAtLeastZero 0 = Refl
+anyAtLeastZero (S _) = Refl
+
+||| Every successor is at least 1.
+successorAtLeastOne : (n : Nat) -> (S n >= 1) = True
+successorAtLeastOne 0 = Refl
+successorAtLeastOne (S _) = Refl
+
+||| If two numbers are both at least c, so is the smaller one.
+minAtLeast : (a, b, c : Nat) -> (a >= c) = True -> (b >= c) = True ->
+             (min a b >= c) = True
+minAtLeast a b c aOk bOk with (a < b)
+  _ | True = aOk
+  _ | False = bOk
+
+||| With enough tokens after the refill, the request is allowed.
+acquireIfEnough : (count, now : Nat) -> (bucket : TokenBucket) ->
+                  ((refillTokens now bucket).tokens >= count) = True ->
+                  fst (tryAcquireTokens count now bucket) = Allowed
+acquireIfEnough count now bucket enough = rewrite enough in Refl
+
 ||| A new bucket with capacity >= 1 allows acquiring 1 token.
 ||| Since tokens = capacity and capacity >= 1, the check passes.
 public export
 newBucketAllowsOne : (cap, rate : Nat) ->
                      fst (tryAcquireTokens 1 0 (newTokenBucket (S cap) rate)) = Allowed
-newBucketAllowsOne cap rate = Refl
+newBucketAllowsOne cap rate =
+  acquireIfEnough 1 0 (newTokenBucket (S cap) rate)
+    (minAtLeast (S cap) (S cap + rate * 0) 1 (successorAtLeastOne _) (successorAtLeastOne _))
+
 
 ||| Acquiring 0 tokens always succeeds.
 public export
 acquireZeroAlwaysSucceeds : (now : Nat) -> (bucket : TokenBucket) ->
                             fst (tryAcquireTokens 0 now bucket) = Allowed
-acquireZeroAlwaysSucceeds now bucket = Refl
+acquireZeroAlwaysSucceeds now bucket =
+  acquireIfEnough 0 now bucket (anyAtLeastZero _)
 
 ||| wouldAllow with 0 tokens is always True.
 public export
 wouldAllowZero : (now : Nat) -> (bucket : TokenBucket) ->
                  wouldAllow 0 now bucket = True
-wouldAllowZero now bucket = Refl
+wouldAllowZero now bucket = anyAtLeastZero _
 
 --------------------------------------------------------------------------------
 -- Sliding Window Properties
@@ -97,7 +125,7 @@ newWindowCountZero _ _ _ = Refl
 public export
 newWindowFullRemaining : (maxReq, winSize, now : Nat) ->
                          remainingRequests now (newSlidingWindow maxReq winSize) = maxReq
-newWindowFullRemaining maxReq winSize now = Refl
+newWindowFullRemaining maxReq winSize now = minusZeroRight maxReq
 
 --------------------------------------------------------------------------------
 -- Fixed Window Properties
@@ -113,4 +141,5 @@ newFixedWindowCountZero _ _ = Refl
 public export
 newFixedWindowAllowsFirst : (winSize : Nat) ->
                             fst (tryRequestFixed 0 (newFixedWindow (S 0) winSize)) = Allowed
-newFixedWindowAllowsFirst winSize = Refl
+newFixedWindowAllowsFirst 0 = Refl
+newFixedWindowAllowsFirst (S _) = Refl

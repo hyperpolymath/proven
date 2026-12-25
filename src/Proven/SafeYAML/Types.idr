@@ -241,6 +241,26 @@ record YAMLSecurityOptions where
   ||| Blocked tags (e.g., !!python/object)
   blockedTags : List String
 
+||| Known dangerous YAML tags that enable code execution
+public export
+dangerousTags : List String
+dangerousTags =
+  [ "!!python/object"
+  , "!!python/object/apply"
+  , "!!python/object/new"
+  , "!!python/name"
+  , "!!python/module"
+  , "!!ruby/object"
+  , "!!ruby/object:Gem::Installer"
+  , "!!ruby/object:Gem::SpecFetcher"
+  , "!!ruby/object:Gem::Requirement"
+  , "!!java/object"
+  , "!!php/object"
+  , "tag:yaml.org,2002:python/object"
+  , "tag:yaml.org,2002:ruby/object"
+  , "tag:yaml.org,2002:java/object"
+  ]
+
 ||| Secure defaults (strictest settings)
 public export
 secureDefaults : YAMLSecurityOptions
@@ -253,17 +273,7 @@ secureDefaults = MkYAMLSecurityOptions
   , allowAnchors = False  -- Prevent alias bombs
   , allowBinary = False
   , allowCustomTags = False
-  , blockedTags =
-    [ "!!python/object"
-    , "!!python/object/apply"
-    , "!!python/object/new"
-    , "!!python/name"
-    , "!!python/module"
-    , "!!ruby/object"
-    , "!!java/object"
-    , "!!php/object"
-    , "tag:yaml.org,2002:python/object"
-    ]
+  , blockedTags = dangerousTags
   }
 
 ||| Standard security (allows anchors with limits)
@@ -294,28 +304,8 @@ permissiveSecurity =
   } secureDefaults
 
 --------------------------------------------------------------------------------
--- Dangerous Tags
+-- Dangerous Tag Checks
 --------------------------------------------------------------------------------
-
-||| Known dangerous YAML tags that enable code execution
-public export
-dangerousTags : List String
-dangerousTags =
-  [ "!!python/object"
-  , "!!python/object/apply"
-  , "!!python/object/new"
-  , "!!python/name"
-  , "!!python/module"
-  , "!!ruby/object"
-  , "!!ruby/object:Gem::Installer"
-  , "!!ruby/object:Gem::SpecFetcher"
-  , "!!ruby/object:Gem::Requirement"
-  , "!!java/object"
-  , "!!php/object"
-  , "tag:yaml.org,2002:python/object"
-  , "tag:yaml.org,2002:ruby/object"
-  , "tag:yaml.org,2002:java/object"
-  ]
 
 ||| Check if tag is dangerous
 public export
