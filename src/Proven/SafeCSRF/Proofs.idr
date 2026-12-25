@@ -54,6 +54,14 @@ import Data.List
 ||| refactor `constantTimeEqual` to operate on a `Vect n Char`
 ||| directly so the length-equality and per-character comparison are
 ||| both type-level structural.
+|||
+||| Checked 2026-12-25: no proof and no counterexample. Two things stand in
+||| the way, and neither is a missing library lemma. `==` on `Char` is a
+||| primitive that Idris2 does not compute on a variable, so `c == c = True`
+||| has no proof without an axiom. And the loop `go` is local to the
+||| function, so a proof file cannot name it to do the induction. Closing
+||| this needs `go` moved to the top level of the run-time module and one
+||| stated assumption about `Char`; both are outside a proof-only change.
 public export
 0 constantTimeEqRefl : (s : String) -> constantTimeEqual s s = True
 
@@ -84,6 +92,24 @@ public export
 
 ||| OWED: if `Not (length a = length b)` then
 ||| `constantTimeEqual a b = False`. Operationally true because the
+
+||| Two different numbers are told apart by `==`.
+natNeqFalse : (m, n : Nat) -> Not (m = n) -> (m == n) = False
+natNeqFalse Z Z contra = absurd (contra Refl)
+natNeqFalse Z (S _) _ = Refl
+natNeqFalse (S _) Z _ = Refl
+natNeqFalse (S k) (S j) contra = natNeqFalse k j (\prf => contra (cong S prf))
+
+||| The corrected form of `differentLengthUnequal`, proved: the length is
+||| the one `constantTimeEqual` itself measures, `length (unpack a)`. The
+||| statement above measures `Prelude.String.length a` instead, a
+||| different primitive, and Idris2 has no rule relating the two.
+public export
+differentUnpackedLengthUnequal : (a, b : String) ->
+                                 Not (length (unpack a) = length (unpack b)) ->
+                                 constantTimeEqual a b = False
+differentUnpackedLengthUnequal a b contra =
+  rewrite natNeqFalse (length (unpack a)) (length (unpack b)) contra in Refl
 ||| `constantTimeEqual` definition first computes
 ||| `length as /= length bs` (with `as = unpack a`, `bs = unpack b`)
 ||| and returns `False` immediately when this `Bool` is `True`.
@@ -196,3 +222,23 @@ wrongSessionFails : (session : SessionCSRF) ->
                     validateSessionToken session wrongId submittedToken = False
 wrongSessionFails session wrongId submittedToken prf =
   rewrite prf in Refl
+
+--------------------------------------------------------------------------------
+-- What follows from reflexivity
+--------------------------------------------------------------------------------
+
+||| `tokenValidatesSelf` follows from reflexivity of `constantTimeEqual`.
+||| Proved. Reflexivity is taken as an argument here, so this rests on
+||| nothing that is OWED; `tokenValidatesSelf` itself stays OWED until
+||| `constantTimeEqRefl` has a proof.
+public export
+tokenValidatesSelfFrom : ((s : String) -> constantTimeEqual s s = True) ->
+                         (tok : CSRFToken) -> validateToken tok (tokenString tok) = True
+tokenValidatesSelfFrom refl tok = refl (tokenString tok)
+
+||| `identicalDoubleSubmitValid` follows from reflexivity in the same way.
+public export
+identicalDoubleSubmitValidFrom : ((s : String) -> constantTimeEqual s s = True) ->
+                                 (val : String) ->
+                                 validateDoubleSubmit (MkDoubleSubmit val val) = True
+identicalDoubleSubmitValidFrom refl val = refl val
