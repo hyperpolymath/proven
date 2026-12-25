@@ -21,7 +21,8 @@ import System
 --
 -- The hash/HMAC/random primitives (`prim__sha256`, `prim__randomBytes`,
 -- ...) are bodyless declarations awaiting FFI, so they cannot be executed
--- here; only the pure helpers (constantTimeEq, bytesToHex) are run.
+-- here; only the pure helpers (constantTimeEq, bytesToHex) and randomBytes
+-- (which returns EntropyUnavailable without a backend) are run.
 --
 -- Retired as tautologies (not weakened): the former prop_hashDeterministic
 -- (`sha256 s = sha256 s`) and prop_hmacDeterministic were `x = x` by
@@ -76,6 +77,33 @@ prop_randomBytesLength n with (randomBytes n)
   _ | Left _ = Refl
   _ | Right (MkByteVec v) = rewrite lengthCorrect v in natEqRefl n
 
+-- Moved from tests/unit/SafeCryptoUnit.idr (old `hash ALG "string"` and
+-- `hmac` checks that only asserted success). The hashes are total
+-- functions into fixed-size digests, so "succeeds" is stated as the digest
+-- length for every input.
+
+||| SHA3-256 always yields 32 bytes, for every input.
+prop_sha3_256Length : (input : List Bits8) -> digestLength (sha3_256 input) = 32
+prop_sha3_256Length input with (sha3_256 input)
+  _ | MkByteVector v = lengthCorrect v
+
+||| BLAKE2b always yields 64 bytes, for every input.
+prop_blake2bLength : (input : List Bits8) -> digestLength (blake2b input) = 64
+prop_blake2bLength input with (blake2b input)
+  _ | MkByteVector v = lengthCorrect v
+
+||| SHA-384 has no one-shot function; through the incremental API
+||| (hashInit/hashUpdate/hashFinalize) it always yields 48 bytes.
+prop_sha384Length : (input : List Bits8) ->
+  digestLength (hashFinalize {alg = SHA384_ALG} (hashUpdate (hashInit SHA384_ALG) input)) = 48
+prop_sha384Length input with (hashFinalize {alg = SHA384_ALG} (hashUpdate (hashInit SHA384_ALG) input))
+  _ | MkByteVector v = lengthCorrect v
+
+||| HMAC-SHA512 always yields 64 bytes, for every key and message.
+prop_hmacSha512Length : (key, msg : List Bits8) -> digestLength (hmacSha512 key msg) = 64
+prop_hmacSha512Length key msg with (hmacSha512 key msg)
+  _ | MkByteVector v = lengthCorrect v
+
 --------------------------------------------------------------------------------
 -- Outstanding obligations
 --------------------------------------------------------------------------------
@@ -122,6 +150,11 @@ corpus : List (List Bits8)
 corpus = [[], [0], [255], [1, 2, 3], [0, 0, 0, 1], replicate 32 171,
           map cast [the Integer 0 .. 255]]
 
+private
+entropyUnavailable : RandomResult a -> Bool
+entropyUnavailable (Left EntropyUnavailable) = True
+entropyUnavailable _ = False
+
 ||| Test runner for crypto properties
 export
 runCryptoProperties : IO ()
@@ -140,4 +173,13 @@ runCryptoProperties = do
     (length (unpack (bytesToHex (replicate 32 171))) == 64)
   check "hex rendering is two characters per byte on corpus"
     (all (\bs => length (unpack (bytesToHex bs)) == 2 * length bs) corpus)
+  -- Moved from tests/unit/SafeCryptoUnit.idr.
+  putStrLn "prop_sha3_256Length, prop_blake2bLength, prop_sha384Length, prop_hmacSha512Length: PASS (proven by type)"
+  check "64-byte digest renders as 128 hex characters"
+    (length (unpack (bytesToHex (replicate 64 171))) == 128)
+  -- Corrected expectation: with no entropy backend, randomBytes never
+  -- fabricates bytes (SafeCrypto.Random: "No successful result is
+  -- fabricated while the entropy backend is absent").
+  check "randomBytes 16 and 32 report EntropyUnavailable (no fabricated bytes)"
+    (entropyUnavailable (randomBytes 16) && entropyUnavailable (randomBytes 32))
   putStrLn ""

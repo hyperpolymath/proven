@@ -152,4 +152,33 @@ runBase64Properties = do
   check "decodeString accepts well-formed multi-byte UTF-8 from raw bytes"
     (resultToMaybe (decodeString (encodeRaw [0xE2, 0x82, 0xAC, 0x41])) == Just ("\x20AC" ++ "A") &&
      resultToMaybe (decodeString (encodeRaw [0xF4, 0x8F, 0xBF, 0xBF])) == Just "\x10FFFF")
+  -- Moved from tests/unit/SafeBase64Unit.idr (old API `encode Standard`,
+  -- `decode`, `toDataURI` on strings); translated to the current API.
+  check "RFC 4648 s10 vectors: f, fo, foo, foobar -> Zg==, Zm8=, Zm9v, Zm9vYmFy"
+    (map encode ["f", "fo", "foo", "foobar"] == ["Zg==", "Zm8=", "Zm9v", "Zm9vYmFy"])
+  check "decodeString inverts vectors: \"\", Zg==, Zm8=, Zm9v, SGVsbG8sIFdvcmxkIQ=="
+    (map (resultToMaybe . decodeString) ["", "Zg==", "Zm8=", "Zm9v", "SGVsbG8sIFdvcmxkIQ=="]
+       == map Just ["", "f", "fo", "foo", "Hello, World!"])
+  check "short padding fails: Zg= (length not a multiple of 4)" (isErr (decodeString "Zg="))
+  check "URLSafe (padded) output has no + or / where Standard has +: \\x3e\\x3f\\x3e\\x3f"
+    (let s = "\x3e\x3f\x3e\x3f"
+         u = unpack (encodeStringToString URLSafe s)
+     in not (elem '+' u) && not (elem '/' u) && elem '+' (unpack (encode s)))
+  check "URLSafeNoPad vectors: f -> Zg, fo -> Zm8 (no padding)"
+    (encodeForURL "f" == "Zg" && encodeForURL "fo" == "Zm8")
+  check "MIME variant inserts CRLF line breaks in long output (100 bytes)"
+    (isInfixOf ['\r', '\n'] (unpack (encodeStringToString MIME (pack (replicate 100 'A')))))
+  check "string round-trip: Hello, World! and Binary\\0data\\255 (embedded NUL)"
+    (all roundTrips ["Hello, World!", "Binary\0data\255"])
+  -- Standard requires padding (SafeBase64.Types: "Padding: = (required)"),
+  -- so the unpadded form is valid only for URLSafeNoPad.
+  check "isValidBase64: SGVsbG8= valid; SGVsbG8 invalid for Standard, valid for URLSafeNoPad; !!! invalid"
+    (isValidBase64 Standard "SGVsbG8=" && not (isValidBase64 Standard "SGVsbG8") &&
+     isValidBase64 URLSafeNoPad "SGVsbG8" && not (isValidBase64 Standard "!!!"))
+  check "toDataURIString text/plain Hello -> data:text/plain;base64,SGVsbG8="
+    (toDataURIString "text/plain" "Hello" == "data:text/plain;base64,SGVsbG8=")
+  check "fromDataURI parses data:text/plain;base64,SGVsbG8= to (text/plain, Hello); rejects a non-URI"
+    (resultToMaybe (fromDataURI "data:text/plain;base64,SGVsbG8=")
+       == Just ("text/plain", [72, 101, 108, 108, 111]) &&
+     isErr (fromDataURI "not a data uri"))
   putStrLn ""
