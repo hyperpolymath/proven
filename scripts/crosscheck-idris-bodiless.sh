@@ -52,7 +52,7 @@ mapfile -t replflags < <(jq -r '
   (.depends // [] | .[] | keys[0] | select(. != "base" and . != "prelude") | ("-p", .))
 ' <<<"$pkgjson")
 read -r -a pkgopts <<<"$(jq -r '.opts // ""' <<<"$pkgjson")"
-repl() { (cd "$root" && idris2 --no-banner "${replflags[@]}" "${pkgopts[@]}" "$1"); }
+repl() { local file=$1; (cd "$root" && idris2 --no-banner "${replflags[@]}" "${pkgopts[@]}" "$file"); }
 fail=0
 bad() { echo "FAIL: $*" >&2; fail=1; }
 

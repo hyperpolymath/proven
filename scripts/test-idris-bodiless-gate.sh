@@ -15,19 +15,20 @@ trap 'rm -rf -- "$work"' EXIT
 pass=0
 
 expect_pass() {  # label, dir, src, ledger (paths relative to dir)
-  if ! (cd "$2" && bash "$gate" "$3" "$4") > "$work/stdout" 2> "$work/stderr"; then
-    printf 'FAIL: expected gate success for %s\n' "$1" >&2; cat "$work/stdout" "$work/stderr" >&2; exit 1
+  local label=$1 dir=$2 src=$3 ledger=$4
+  if ! (cd "$dir" && bash "$gate" "$src" "$ledger") > "$work/stdout" 2> "$work/stderr"; then
+    printf 'FAIL: expected gate success for %s\n' "$label" >&2; cat "$work/stdout" "$work/stderr" >&2; exit 1
   fi
   pass=$((pass + 1))
 }
 expect_fail() {  # label, dir, src, ledger, required stderr text
-  local rc=0
-  (cd "$2" && bash "$gate" "$3" "$4") > "$work/stdout" 2> "$work/stderr" || rc=$?
+  local label=$1 dir=$2 src=$3 ledger=$4 want=$5 rc=0
+  (cd "$dir" && bash "$gate" "$src" "$ledger") > "$work/stdout" 2> "$work/stderr" || rc=$?
   if (( rc != 1 )); then
-    printf 'FAIL: gate exit %d (want 1) for %s\n' "$rc" "$1" >&2; cat "$work/stdout" "$work/stderr" >&2; exit 1
+    printf 'FAIL: gate exit %d (want 1) for %s\n' "$rc" "$label" >&2; cat "$work/stdout" "$work/stderr" >&2; exit 1
   fi
-  grep -qF -- "$5" "$work/stderr" || {
-    printf 'FAIL: wrong failure mechanism for %s (wanted: %s)\n' "$1" "$5" >&2; cat "$work/stderr" >&2; exit 1
+  grep -qF -- "$want" "$work/stderr" || {
+    printf 'FAIL: wrong failure mechanism for %s (wanted: %s)\n' "$label" "$want" >&2; cat "$work/stderr" >&2; exit 1
   }
   pass=$((pass + 1))
 }
