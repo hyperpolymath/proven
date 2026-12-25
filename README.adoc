@@ -18,7 +18,8 @@ image:https://img.shields.io/badge/License-MPL--2.0-blue.svg[MPL-2.0,link="https
 image:https://img.shields.io/badge/Safe*_modules-133-blue[133 Safe* modules]
 image:https://img.shields.io/badge/bindings-120+_targets-orange[120+ Binding Targets]
 image:https://img.shields.io/badge/verified-Idris_2-purple[Verified with Idris 2]
-image:https://img.shields.io/badge/believe__me-0_✓-brightgreen[believe_me = 0 (fully eliminated)]
+image:https://img.shields.io/badge/believe__me-0_✓-brightgreen[believe_me = 0; does not count bodiless declarations]
+image:https://img.shields.io/badge/bodiless_declarations-244_owed-red[244 bodiless declarations owed,link="verification/bodiless-ledger.tsv"]
 image:https://api.thegreenwebfoundation.org/greencheckimage/jewell.nexus[Green Hosting,link="https://www.thegreenwebfoundation.org/green-web-check/?url=jewell.nexus"]
 
 == License
@@ -145,6 +146,10 @@ only. Any non‑Idris safety logic in bindings is being removed or rewritten.
 | 0
 | Eliminated from ~4,566 instances (remediated 2026-02-22)
 
+| Bodiless declarations
+| 263
+| Signatures with no definition (216 erased, 28 runtime, in 44 files; counted 2026-12-25). Idris 2 0.8.0 reports each one `total`, so each is in effect a postulate that the `believe_me` count does not see. All are owed: link:verification/bodiless-ledger.tsv[ledger], gated by `scripts/check-idris-bodiless.sh`
+
 | assert_total / assert_smaller
 | 1
 | 1 non-comment site (`assert_smaller` in `SafeInput`); it bypasses the totality checker (see <<proof-status>>)
@@ -263,7 +268,7 @@ This isn’t marketing fluff. Here’s what makes proven different from regular 
 
 * Every function in proven is written in Idris 2, a language with dependent types.
 * The compiler checks every type. For a `total` function it also checks that the function terminates and covers every input. A function proves only what its type states.
-* No `.idr` file under `src/` uses `believe_me` outside a comment (checked 2026-12-07 with `grep -rn believe_me --include=*.idr src`, ignoring `--` and `|||` comment lines). This covers all 133 top-level `Safe*.idr` files. The modules are not all totality-proven: see <<proof-status>>. 120+ binding targets exist (16 fully implemented, 102 scaffolded with FFI stubs); see link:TOPOLOGY.adoc[TOPOLOGY.adoc] for the full dashboard.
+* No `.idr` file under `src/` uses `believe_me` outside a comment (checked 2026-12-07 with `grep -rn believe_me --include=*.idr src`, ignoring `--` and `|||` comment lines). This covers all 133 top-level `Safe*.idr` files. It does not count 244 bodiless declarations, which act as postulates (see <<proof-status>>). The modules are not all totality-proven: see <<proof-status>>. 120+ binding targets exist (16 fully implemented, 102 scaffolded with FFI stubs); see link:TOPOLOGY.adoc[TOPOLOGY.adoc] for the full dashboard.
 
 [[proof-status]]
 === Status of the proofs
@@ -271,6 +276,7 @@ This isn’t marketing fluff. Here’s what makes proven different from regular 
 Measured on 2026-11-25 by grep over `src/` (comment lines excluded). Status words follow standards `3-practice/PROOF-POLICY.adoc` §5: a module with an escape hatch is not `proven`.
 
 * *`believe_me`*: 0.
+* *Bodiless declarations*: 244 (216 erased, 28 runtime) in 44 files, counted 2026-12-25 by `scripts/check-idris-bodiless.sh`; all 244 are in modules `proven.ipkg` builds, and Idris 2 `:di` confirms each one `undefined` (390 modules, 2026-12-25). Idris 2 0.8.0 accepts a type signature with no definition and reports it `total`, so each is in effect a postulate, and a theorem that uses one is not proven. All 244 are owed in link:verification/bodiless-ledger.tsv[verification/bodiless-ledger.tsv]; CI fails on a new one.
 * *`assert_total` / `assert_smaller`*: 1 site, `assert_smaller` at `SafeInput.idr:282`, which bypasses the totality checker. (On 2026-11-17 there were 22 sites in 7 modules; the others have since been removed on `main`.)
 * *`%default covering`*: 4 modules, `SafeJson/Access`, `SafeBase64`, `SafeBase64/Encode` and `SafeRBAC`. Their functions are checked for coverage, not termination.
 * *Functions marked `covering`*: 66, in 14 files (most in `SafeFiniteField`, `SafeHeap` and `SafeBitset`).
