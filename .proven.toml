@@ -85,21 +85,17 @@ reason = "Thin binding over the libproven C ABI (CLAUDE.md boundary rule); its t
 [languages.ignore.tla]
 reason = "Proof or specification sources checked by their own gates (header-theory.yml, echidna-verify.yml), not by a unit runner; the umbrella has no checker for this language in release 0.1. Agda moves to the proven-tests-and-benches kit check when kit-v0.1.0 is tagged."
 
-[categories.unit.idris2.waiver]
-reason = "The Idris 2 0.8.0 evidence scripts (header-refc.yml, idris2-ci.yml) need a toolchain the umbrella cannot install in release 0.1; they keep running in their own workflows. Expires when idris2 lands in v0.2."
-until = "2026-12-10"
+[categories.unit.idris2]
+command = "bash tests/idris2-unit.sh"
 
-[categories.smoke.idris2.waiver]
-reason = "The Idris 2 0.8.0 evidence scripts (header-refc.yml, idris2-ci.yml) need a toolchain the umbrella cannot install in release 0.1; they keep running in their own workflows. Expires when idris2 lands in v0.2."
-until = "2026-12-10"
+[categories.smoke.idris2]
+command = "bash tests/idris2-smoke.sh"
 
-[categories.build.idris2.waiver]
-reason = "The Idris 2 0.8.0 evidence scripts (header-refc.yml, idris2-ci.yml) need a toolchain the umbrella cannot install in release 0.1; they keep running in their own workflows. Expires when idris2 lands in v0.2."
-until = "2026-12-10"
+[categories.build.idris2]
+command = "idris2 --build proven.ipkg"
 
-[categories.p2p.idris2.waiver]
-reason = "The Idris 2 0.8.0 evidence scripts (header-refc.yml, idris2-ci.yml) need a toolchain the umbrella cannot install in release 0.1; they keep running in their own workflows. Expires when idris2 lands in v0.2."
-until = "2026-12-10"
+[categories.p2p.idris2]
+na = "The Idris-to-Zig seams (RefC header bridge, Bits8 decoder) need Idris 2, its RefC SDK and Zig 0.15.2 in one job; the umbrella provisions Idris 2 and Zig in separate lanes, so these seams run in header-refc.yml. Tracked in .proven/LATER.adoc."
 
 [categories.unit]
 command = "bash tests/unit.sh"

@@ -28,5 +28,5 @@ permissions:
 
 jobs:
   proven:
-    # PIN: main of proven-cicd-and-workflows after #168 merged; the v0.1.0 tag is not cut yet (owner). Re-pin to the tag SHA if it differs.
-    uses: hyperpolymath/proven-cicd-and-workflows/.github/workflows/proven.yml@9009d1dbc49301d098aa3c921f685de4d2ee8e85 # v0.1.2 (tag pending)
+    # PIN: main of proven-cicd-and-workflows after #282 merged (Idris2 0.8.0 in the category jobs); no release tag is cut yet (owner). Re-pin to the tag SHA if it differs.
+    uses: hyperpolymath/proven-cicd-and-workflows/.github/workflows/proven.yml@7fbff5ee3464adf05626761413923c84a7495b43 # main after #282 (tag pending)

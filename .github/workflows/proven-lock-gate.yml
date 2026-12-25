@@ -51,7 +51,7 @@ jobs:
       - name: Judge actions.lock with the proven suite at its pinned commit
         env:
           # proven-cicd:local-next
-          PROVEN_SHA: "9009d1dbc49301d098aa3c921f685de4d2ee8e85"
+          PROVEN_SHA: "7fbff5ee3464adf05626761413923c84a7495b43"
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
