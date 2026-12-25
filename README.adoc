@@ -806,8 +806,8 @@ fn example() -> proven::Result<()> {
 | Report whether a string contains shell metacharacters
 | Accidental dangerous commands
 
-| `toArgList command`
-| The argument vector for an exec-style call, with no shell
+| `render command`
+| Render to a shell command string, single-quoting each literal argument that needs it (`toArgList` returns the same quoted arguments as a list, so it is not a raw exec argument vector)
 | Shell interpretation of arguments
 |===
 
@@ -852,12 +852,12 @@ fn example(user_input: &str) -> proven::Result<()> {
 | Idris 2 function | What it does | What it prevents
 
 | `createHS256Token secret claims`
-| Sign a token with HS256
-| Algorithm confusion
+| Not available yet: always returns `Err (CryptoUnavailable HS256)`, because the signing backend is not implemented
+| Tokens that claim a signature they do not have
 
 | `verifyJWT secret now token`
-| Validate the signature and claims with the default options at time `now`
-| Token tampering, expired tokens
+| Not available yet: checks the algorithm, then always fails at the signature step (`CryptoUnavailable`, or `AlgorithmNoneNotAllowed` for `none`), so no token is accepted
+| Accepting an unverified token (it fails closed)
 
 | `inspectJWT token`
 | Decode header and claims without verifying them (do not trust the claims yet)
