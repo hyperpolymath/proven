@@ -137,9 +137,9 @@ property_html_escape_no_tags : (s : String) ->
 
 [source,bash]
 ----
-cd ~/Documents/hyperpolymath-repos/proven
-idris2 --build tests/tests.ipkg
-./build/exec/tests
+idris2 --install proven.ipkg
+idris2 --build tests.ipkg
+build/tests/exec/proven_tests   # exits non-zero on any failed check
 ----
 
 *Expected Output:*
@@ -163,40 +163,14 @@ idris2 --build tests/tests.ipkg
 
 === 3. Unit Testing
 
-==== Test Suite Structure
-
-*Location:* `+tests/unit/+`
-
-*Test Files (20+):* - Specific test cases for known edge cases -
-Regression tests for past bugs - Integration tests across modules
-
-*Example Unit Tests:*
-
-[source,idris]
-----
--- SafeMath unit tests
-test_overflow_detection : IO ()
-test_overflow_detection = do
-  let result = safeAdd maxInt 1
-  assertEq result (Error Overflow)
-
-test_division_by_zero : IO ()
-test_division_by_zero = do
-  let result = safeDiv 10 0
-  assertEq result (Error DivisionByZero)
-----
-
-==== Running Unit Tests
-
-[source,bash]
-----
-cd ~/Documents/hyperpolymath-repos/proven/tests
-idris2 --exec main Main.idr
-----
-
-*Status:* ⚠ *Unit test runner exists* (need execution results)
-
-*Action Required:* - Run unit tests - Document results - Add to CI/CD
+The former `+tests/unit/+` modules were removed. They were not built by any
+package, workflow, recipe or script, they no longer type-checked against the
+library, and their helpers printed a cross on failure without failing the run.
+Every check they held is now either an execution check in the matching
+`+tests/properties/*Props.idr+` module (which calls `exitFailure` on a failed
+check), a strict known defect in `+tests/properties/KnownDefects.idr+`, or was
+dropped because its target no longer exists. The per-check comparison is in
+the pull request that removed them.
 
 '''''
 

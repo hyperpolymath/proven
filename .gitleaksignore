@@ -11,6 +11,8 @@ src/Proven/SafeAPIKey/Proofs.idr:stripe-access-token:41
 src/Proven/SafeAPIKey/Proofs.idr:stripe-access-token:46
 
 # The public jwt.io example token (sub 1234567890, "John Doe"), used to test decoding.
+tests/properties/SafeJWTProps.idr:jwt:96
+# The same token in the retired tests/unit/SafeJWTUnit.idr (deleted; history scans only).
 tests/unit/SafeJWTUnit.idr:jwt:37
 
 # History-only findings: immutable, exact commit/file/rule/line fingerprints.
