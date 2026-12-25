@@ -8,6 +8,8 @@ import Proven.Core
 import Proven.SafeUrl.Parser
 import Proven.SafeUrl.Query
 import Proven.SafeUrl.Proofs
+-- Only for the URL builder (httpsURL, setPath, addQueryParam, toString).
+import Proven.SafeUrl
 import Data.Maybe
 import System
 
@@ -119,4 +121,30 @@ runUrlProperties = do
   check "query builder round-trips through parseQueryString"
     (parseQueryString (buildQueryString (addParam "q" "a b" (addParam "n" "1" emptyQuery)))
        == [("n", "1"), ("q", "a b")])
+  check "path with two query pairs"
+    (parsedSatisfies "https://api.example.com/search?q=test&page=1"
+       (\u => isHost "api.example.com" u && u.path == ["search"] &&
+              u.query == [("q", "test"), ("page", "1")]))
+  check "userinfo with password: scheme, user, password, host, port, path, query, fragment"
+    (parsedSatisfies "https://user:pass@example.com:8080/path?q=1#frag"
+       (\u => u.scheme == Just HTTPS && isHost "example.com" u && u.port == Just 8080 &&
+              map (.username) u.userInfo == Just "user" &&
+              map (.password) u.userInfo == Just (Just "pass") &&
+              u.path == ["path"] && u.query == [("q", "1")] && u.fragment == Just "frag"))
+  check "getParam reads name=Alice and age=30; a missing key is Nothing"
+    (parsedSatisfies "https://search.example.com?name=Alice&age=30&active=true"
+       (\u => getParam "name" u.query == Just "Alice" && getParam "age" u.query == Just "30" &&
+              isNothing (getParam "missing" u.query)))
+  check "javascript: and data: URLs carry an unsafe scheme; https and http do not"
+    (parsedSatisfies "javascript:alert(1)" (not . isSafeScheme) &&
+     parsedSatisfies "data:text/html,<script>" (not . isSafeScheme) &&
+     parsedSatisfies "https://safe.example.com" isSafeScheme &&
+     parsedSatisfies "http://local.dev" isSafeScheme)
+  check "URL builder: https host, path and two query parameters render and re-parse"
+    (let built = SafeUrl.toString (addQueryParam "limit" "10" (addQueryParam "page" "1"
+                   (setPath "/v1/users" (httpsURL "api.example.com"))))
+     in built == "https://api.example.com/v1/users?page=1&limit=10" &&
+        parsedSatisfies built
+          (\u => u.scheme == Just HTTPS && isHost "api.example.com" u &&
+                 u.path == ["v1", "users"] && u.query == [("page", "1"), ("limit", "10")]))
   putStrLn ""
