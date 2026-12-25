@@ -146,7 +146,6 @@ src/Proven/SafeNetwork/Proofs.idr	-	mkPortSucceeds	erased	owed
 src/Proven/SafeNetwork/Proofs.idr	-	networkInOwnCIDR	erased	owed
 src/Proven/SafeNetwork/Proofs.idr	-	portBounded	erased	owed
 src/Proven/SafeNetwork/Proofs.idr	-	systemPortBound	erased	owed
-src/Proven/SafeOTP/Proofs.idr	-	codeInListValidates	erased	owed
 src/Proven/SafeOTP/Proofs.idr	-	codeValidatesAgainstSelf	erased	owed
 src/Proven/SafeOTP/Proofs.idr	-	constantTimeCompareRefl	erased	owed
 src/Proven/SafeOTP/Proofs.idr	-	constantTimeCompareSym	erased	owed
