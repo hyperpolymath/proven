@@ -332,51 +332,48 @@ That said, you can use the library without understanding the proofs. The compile
 
 == Modules
 
+Each table below lists what the Rust binding (`bindings/rust`) exports: the API
+the examples use. The Idris 2 modules in `src/Proven/` export more than the
+binding covers. Where a module has no Rust binding yet, its table lists Idris 2
+functions instead.
+
 === SafeMath — Arithmetic That Can't Overflow
 
 [cols="1,1,1"]
 |===
-| Function | What It Does | What It Prevents
+| Rust function | What it does | What it prevents
 
-| `div(a, b)`
-| Safe division, returns `None` on zero
-| `ZeroDivisionError`
-
-| `add_checked(a, b)`
-| Addition with overflow detection
+| `SafeMath::add(a, b)`
+| Addition; `Err(Overflow)` past `i64::MAX`
 | Silent integer overflow
 
-| `mul_checked(a, b)`
-| Multiplication with overflow detection
+| `SafeMath::sub(a, b)`
+| Subtraction; `Err(Underflow)` below `i64::MIN`
+| Silent integer underflow
+
+| `SafeMath::mul(a, b)`
+| Multiplication; `Err(Overflow)` on overflow
 | Integer overflow exploits
 
-| `safeMod(a, b)`
-| Safe modulo, returns `None` on zero
-| Division by zero
+| `SafeMath::div(a, b)`
+| Division; `Err(DivisionByZero)` when `b` is 0
+| Division-by-zero panics
 
-| `abs_safe(n)`
-| Absolute value (handles MIN_INT)
-| Overflow on abs(MIN_INT)
+| `SafeMath::modulo(a, b)`
+| Remainder; `Err(DivisionByZero)` when `b` is 0
+| Division-by-zero panics
 
-| `clamp(lo, hi, value)`
-| Constrain value to range [lo, hi]
+| `SafeMath::abs(n)`
+| Absolute value; `Err(Overflow)` for `i64::MIN`
+| Overflow on `abs(i64::MIN)`
+
+| `SafeMath::pow(base, exp)`
+| Integer power; `Err(Overflow)` on overflow
+| Silent overflow in exponentiation
+
+| `SafeMath::clamp(lo, hi, value)`
+| Constrain a value to `[lo, hi]`; always succeeds
 | Out-of-bounds values
-
-| `inRange(value, lo, hi)`
-| Check if value is within bounds
-| Off-by-one errors
-
-| `inRangeExcluding(value, lo, hi, excluded)`
-| Range check with exclusion list
-| Forbidden value bypass
-
-| `fromString(str)`
-| Safe integer parsing
-| `NumberFormatException`, NaN
-
-| `fromStringInRange(str, lo, hi)`
-| Parse with range validation
-| Invalid input + out-of-bounds
 |===
 
 [source,rust]
@@ -395,43 +392,23 @@ fn example() {
 
 [cols="1,1,1"]
 |===
-| Function | What It Does | What It Prevents
+| Rust function | What it does | What it prevents
 
-| `decode_utf8(bytes)`
-| Safe UTF-8 decoding
-| `UnicodeDecodeError`
+| `SafeString::is_valid_utf8(bytes)`
+| Report whether bytes are valid UTF-8
+| Decoding invalid bytes as text
 
-| `escape_sql(s)`
-| SQL injection prevention
-| SQL injection attacks
+| `SafeString::escape_sql(s)`
+| Double single quotes for a SQL string literal
+| Quote break-out in a SQL literal (parameterised queries are still safer)
 
-| `escape_html(s)`
-| XSS prevention
+| `SafeString::escape_html(s)`
+| Escape `<`, `>`, `&`, `"` and `'`
 | Cross-site scripting
 
-| `escape_js(s)`
-| JavaScript string escaping
+| `SafeString::escape_js(s)`
+| Escape a string for a JavaScript string literal
 | JS injection in strings
-
-| `truncate(s, n)`
-| Safe truncation (respects graphemes)
-| Slicing mid-emoji
-
-| `toCodePoints(s)`
-| Convert string to ASCII code points
-| Encoding corruption
-
-| `fromCodePoints(codes)`
-| Convert code points to string
-| Invalid character creation
-
-| `isAscii(s)`
-| Check if string is pure ASCII (0-127)
-| Non-ASCII byte injection
-
-| `isPrintableAscii(s)`
-| Check if string is printable ASCII (32-126)
-| Control character injection
 |===
 
 [source,rust]
@@ -451,39 +428,15 @@ fn example() -> proven::Result<()> {
 
 [cols="1,1,1"]
 |===
-| Function | What It Does | What It Prevents
+| Rust function | What it does | What it prevents
 
-| `encode(bytes)`
-| Convert bytes to hex string
-| Encoding errors
+| `SafeHex::encode(bytes, uppercase)`
+| Bytes to a lowercase or uppercase hex string
+| Encoding errors, case inconsistency
 
-| `encodeUppercase(bytes)`
-| Convert bytes to uppercase hex
-| Case inconsistency
-
-| `encodeSpaced(bytes)`
-| Hex with spaces for display (`48 65 6c`)
-| Readability issues
-
-| `encodeSpacedUppercase(bytes)`
-| Uppercase spaced hex
-| Display formatting errors
-
-| `decode(hex)`
-| Convert hex string to bytes
-| `ValueError` on invalid hex
-
-| `isValidHex(s)`
-| Validate hex string format
-| Malformed hex bypass
-
-| `constantTimeEqual(a, b)`
-| Timing-safe hex comparison
-| Timing attacks
-
-| `xorHex(a, b)`
-| XOR two hex strings
-| Length mismatch errors
+| `SafeHex::decode(hex)`
+| Hex string to bytes; `Err` on invalid hex
+| Panics on malformed hex
 |===
 
 [source,rust]
@@ -504,23 +457,15 @@ fn example() -> proven::Result<()> {
 
 [cols="1,1,1"]
 |===
-| Function | What It Does | What It Prevents
+| Rust function | What it does | What it prevents
 
-| `parse(s)`
-| Safe JSON parsing
-| `JSONDecodeError`
+| `SafeJson::is_valid(s)`
+| Report whether a string is valid JSON
+| Exceptions on malformed input
 
-| `get(obj, key)`
-| Safe key access
-| `KeyError`
-
-| `get_path(obj, path)`
-| Safe nested access
-| Chained `KeyError`
-
-| `get_int(obj, key)`
-| Typed extraction
-| Type confusion
+| `SafeJson::get_type(s)`
+| Top-level JSON type, or `JsonType::Invalid`
+| Type confusion on untrusted input
 |===
 
 [source,rust]
@@ -541,23 +486,11 @@ fn example() -> proven::Result<()> {
 
 [cols="1,1,1"]
 |===
-| Function | What It Does | What It Prevents
+| Rust function | What it does | What it prevents
 
-| `parse(s)`
-| RFC 3986 compliant parsing
-| Malformed URL crashes
-
-| `is_safe_redirect(url, allowed)`
-| Open redirect prevention
-| Open redirect attacks
-
-| `normalize(url)`
-| URL normalisation
-| URL bypass attacks
-
-| `get_path_safe(url)`
-| Path without traversal
-| `../../../etc/passwd`
+| `SafeUrl::parse(s)`
+| Split a URL into scheme, host, port, path, query and fragment; `Err` on a malformed URL
+| Crashes and ad-hoc string splitting on malformed URLs
 |===
 
 [source,rust]
@@ -582,19 +515,19 @@ fn example() -> proven::Result<()> {
 
 [cols="1,1,1"]
 |===
-| Function | What It Does | What It Prevents
+| Rust function | What it does | What it prevents
 
-| `url_encode(s)`
+| `SafeHttp::url_encode(s)`
 | RFC 3986 percent encoding
 | URL injection, malformed parameters
 
-| `url_decode(s)`
-| Percent decoding with validation
-| Double-encoding attacks
+| `SafeHttp::url_decode(s)`
+| Percent decoding; `Err` on invalid escapes
+| Malformed percent-escapes
 
-| `parse_www_authenticate(header)`
-| OAuth2/Registry challenge parsing
-| Auth header injection
+| `SafeHttp::parse_www_authenticate(header)`
+| Parse a `WWW-Authenticate` challenge (scheme, realm, service, scope)
+| Hand-rolled auth header parsing
 |===
 
 [source,rust]
@@ -620,19 +553,11 @@ fn example() -> proven::Result<()> {
 
 [cols="1,1,1"]
 |===
-| Function | What It Does | What It Prevents
+| Rust function | What it does | What it prevents
 
-| `parse(ref)`
-| Parse [registry/]repo[:tag][@digest]
+| `SafeRegistry::parse(ref)`
+| Parse `[registry/]repo[:tag][@digest]` into its parts; `Display` reassembles it
 | Malformed image references
-
-| `normalize(ref)`
-| Apply Docker Hub defaults
-| Registry confusion attacks
-
-| `has_digest(ref)`
-| Check for content-addressed reference
-| Mutable tag vulnerabilities
 |===
 
 [source,rust]
@@ -657,19 +582,15 @@ fn example() -> proven::Result<()> {
 
 [cols="1,1,1"]
 |===
-| Function | What It Does | What It Prevents
+| Rust function | What it does | What it prevents
 
-| `parse(digest)`
-| Parse "algorithm:hex" format
-| Malformed digests, wrong lengths
+| `SafeDigest::parse(s)`
+| Parse `algorithm:hex`, checking the algorithm prefix and the hex encoding
+| Malformed digests, unknown algorithms
 
-| `verify(expected, actual)`
-| Constant-time comparison
-| Timing attacks on digest verification
-
-| `is_valid(digest)`
-| Validate digest string
-| Invalid hash formats
+| `SafeDigest::to_string(digest)`
+| Render a digest back to `algorithm:hex`
+| Inconsistent digest formatting
 |===
 
 [source,rust]
@@ -700,19 +621,11 @@ fn example() -> proven::Result<()> {
 
 [cols="1,1,1"]
 |===
-| Function | What It Does | What It Prevents
+| Rust function | What it does | What it prevents
 
-| `is_valid(s)`
-| RFC 5321 compliant check
-| Bad regex accepting invalid emails
-
-| `parse(s)`
-| Extract local/domain parts
-| Injection via email fields
-
-| `normalize(s)`
-| Lowercase, trim, normalise
-| Case sensitivity bugs
+| `SafeEmail::is_valid(s)`
+| Check an address's structure
+| Ad-hoc regexes that accept invalid addresses
 |===
 
 [source,rust]
@@ -730,19 +643,15 @@ fn example() -> proven::Result<()> {
 
 [cols="1,1,1"]
 |===
-| Function | What It Does | What It Prevents
+| Rust function | What it does | What it prevents
 
-| `join_safe(base, user_path)`
-| Safe path joining
+| `SafePath::has_traversal(path)`
+| Report whether a path contains traversal sequences such as `../`
 | Path traversal attacks
 
-| `is_within(path, base)`
-| Check containment
-| Directory escape
-
-| `sanitize(filename)`
-| Remove dangerous chars
-| Null byte injection, special chars
+| `SafePath::sanitize_filename(name)`
+| Remove dangerous characters from a filename
+| Null byte injection, special characters
 |===
 
 [source,rust]
@@ -762,22 +671,18 @@ fn example() -> proven::Result<()> {
 
 [cols="1,1,1"]
 |===
-| Function | What It Does | What It Prevents
+| Rust function | What it does | What it prevents
 
-| `hash_sha3(data)`
-| SHA-3 hashing
-| Using broken algorithms
+| `SafeCrypto::random_vec(n)`
+| `n` cryptographically random bytes
+| Non-cryptographic randomness used for secrets
 
-| `hash_blake3(data)`
-| BLAKE3 hashing
-| Slow hashing
+| `SafeCrypto::random_bytes(buf)`
+| Fill an existing buffer with random bytes
+| Non-cryptographic randomness used for secrets
 
-| `random_bytes(n)`
-| Cryptographic randomness
-| Using `random.random()` for security
-
-| `constant_time_eq(a, b)`
-| Timing-safe comparison
+| `SafeCrypto::constant_time_eq(a, b)`
+| Timing-safe byte comparison
 | Timing attacks
 |===
 
@@ -799,19 +704,15 @@ fn example(user_token: &[u8], stored_token: &[u8]) -> proven::Result<()> {
 
 [cols="1,1,1"]
 |===
-| Function | What It Does | What It Prevents
+| Rust function | What it does | What it prevents
 
-| `hash(password)`
-| Argon2id hashing
-| MD5, SHA1, bcrypt weaknesses
-
-| `verify(password, hash)`
-| Timing-safe verification
-| Timing attacks
-
-| `is_strong(password)`
-| Strength checking
+| `SafePassword::validate(password)`
+| Strength rating plus length and character-class flags
 | Weak passwords
+
+| `SafePassword::is_common(password)`
+| Report whether the password is on the common-passwords list
+| Dictionary passwords
 |===
 
 [source,rust]
@@ -835,18 +736,22 @@ fn example() {
 
 [cols="1,1,1"]
 |===
-| Function | What It Does | What It Prevents
+| Idris 2 function | What it does | What it prevents
 
-| `compile(pattern, safety)`
-| Complexity-limited regex
+| `regex pattern`
+| Parse a pattern, rejecting ones likely to cause ReDoS (`Left`)
 | Catastrophic backtracking
 
-| `test(pattern, input)`
-| Safe regex matching
+| `isPatternSafe pattern`
+| Report whether a pattern passes the complexity check
+| ReDoS-prone patterns
+
+| `quickTest pattern input`
+| Match a pattern against input
 | ReDoS attacks
 
-| `match(pattern, input)`
-| Safe regex capture
+| `quickFind pattern input`
+| First match, or `Nothing`
 | Resource exhaustion
 |===
 
@@ -856,18 +761,18 @@ No Rust binding yet: SafeRegex exists as Idris 2 source in src/Proven/SafeRegex.
 
 [cols="1,1,1"]
 |===
-| Function | What It Does | What It Prevents
+| Idris 2 function | What it does | What it prevents
 
-| `escape(content)`
-| Context-aware escaping
+| `escapeUntrusted content`
+| Escape untrusted content into `TrustedHtml`
 | XSS attacks
 
-| `sanitize(html, policy)`
-| Whitelist-based sanitization
+| `isDangerousTag tag`
+| Report whether a tag is on the dangerous-tags list
 | Script tag injection
 
-| `element(tag, attrs, children)`
-| Type-safe HTML construction
+| `div_ attrs children`, `p_`, `a_`, …
+| Build elements as typed values; `renderToString` renders them
 | Malformed HTML
 |===
 
@@ -876,7 +781,7 @@ No Rust binding yet: SafeRegex exists as Idris 2 source in src/Proven/SafeRegex.
 use proven::SafeString;
 
 fn example() -> proven::Result<()> {
-    // Nearest real function. SafeHtml.sanitize and SafeHtml.element have no Rust binding yet.
+    // Nearest real function. The Idris 2 SafeHtml module has no Rust binding yet.
     let safe = SafeString::escape_html("<script>alert('xss')</script>")?; // "&lt;script&gt;..."
     let _ = safe;
     Ok(())
@@ -887,19 +792,23 @@ fn example() -> proven::Result<()> {
 
 [cols="1,1,1"]
 |===
-| Function | What It Does | What It Prevents
+| Idris 2 function | What it does | What it prevents
 
-| `build(args)`
-| Safe command construction
-| Shell injection
+| `cmd name`
+| Start a command; `Nothing` for an invalid command name
+| Shell injection through the command name
 
-| `escape(arg)`
-| Argument escaping
+| `withArg arg`, `withFlag f`, `withOption k v`
+| Add arguments as typed values, never as shell text
 | Metacharacter exploitation
 
-| `is_dangerous(command)`
-| Dangerous pattern detection
+| `containsShellMeta s`
+| Report whether a string contains shell metacharacters
 | Accidental dangerous commands
+
+| `render command`
+| Render to a shell command string, single-quoting each literal argument that needs it (`toArgList` returns the same quoted arguments as a list, so it is not a raw exec argument vector)
+| Shell interpretation of arguments
 |===
 
 No Rust binding yet: SafeCommand exists as Idris 2 source in src/Proven/SafeCommand.idr (and src/Proven/FFI/SafeCommand.idr).
@@ -908,18 +817,18 @@ No Rust binding yet: SafeCommand exists as Idris 2 source in src/Proven/SafeComm
 
 [cols="1,1,1"]
 |===
-| Function | What It Does | What It Prevents
+| Idris 2 function | What it does | What it prevents
 
-| `query(sql, params)`
-| Parameterized queries
+| `sql dialect query params`
+| A parameterised query: values travel separately from the SQL text
 | SQL injection
 
-| `identifier(name)`
-| Safe identifier quoting
-| Table/column injection
+| `safeInsert`, `safeUpdate`, `safeDelete`, `selectWhere`
+| Build common statements; column names are checked as identifiers
+| Column-name injection
 
-| `is_safe(sql)`
-| Injection analysis
+| `validate query`
+| Check a query against length and parameter limits, then run its safety checks
 | Accidental vulnerabilities
 |===
 
@@ -929,7 +838,7 @@ use proven::SafeString;
 
 fn example(user_input: &str) -> proven::Result<()> {
     // Nearest real function: string-literal escaping. Parameterised queries
-    // (SafeSql::query) have no Rust binding yet.
+    // (SafeSQL's `sql`) have no Rust binding yet.
     let escaped = SafeString::escape_sql(user_input)?;
     let _ = escaped;
     Ok(())
@@ -940,18 +849,18 @@ fn example(user_input: &str) -> proven::Result<()> {
 
 [cols="1,1,1"]
 |===
-| Function | What It Does | What It Prevents
+| Idris 2 function | What it does | What it prevents
 
-| `sign(payload, key, algorithm)`
-| Secure JWT signing
-| Algorithm confusion
+| `createHS256Token secret claims`
+| Not available yet: always returns `Err (CryptoUnavailable HS256)`, because the signing backend is not implemented
+| Tokens that claim a signature they do not have
 
-| `verify(token, key)`
-| Timing-safe verification
-| Token tampering
+| `verifyJWT secret now token`
+| Not available yet: checks the algorithm, then always fails at the signature step (`CryptoUnavailable`, or `AlgorithmNoneNotAllowed` for `none`), so no token is accepted
+| Accepting an unverified token (it fails closed)
 
-| `decode(token)`
-| Safe payload extraction
+| `inspectJWT token`
+| Decode header and claims without verifying them (do not trust the claims yet)
 | Malformed tokens
 |===
 
@@ -961,18 +870,22 @@ No Rust binding yet: SafeJWT exists as Idris 2 source in src/Proven/SafeJWT.idr 
 
 [cols="1,1,1"]
 |===
-| Function | What It Does | What It Prevents
+| Rust function | What it does | What it prevents
 
-| `parse_ip(s)`
-| IPv4/IPv6 parsing
+| `SafeNetwork::parse_ipv4(s)`
+| Parse a dotted IPv4 address; `Err` on invalid input
 | Invalid IP crashes
 
-| `parse_cidr(s)`
-| CIDR notation parsing
-| Subnet miscalculation
+| `SafeNetwork::ipv4_is_private(&addr)`
+| Report whether an address is in a private range
+| SSRF to internal addresses
 
-| `is_valid_port(n)`
-| Port validation
+| `SafeNetwork::ipv4_is_loopback(&addr)`
+| Report whether an address is loopback
+| SSRF to localhost
+
+| `core::Port::new(n)`
+| A port number; `Err` outside `0..=65535`
 | Invalid port numbers
 |===
 
@@ -987,7 +900,7 @@ fn example() -> proven::Result<()> {
     assert!(!SafeNetwork::ipv4_is_loopback(&ip));
     let port = Port::new(8080)?; // Err for values outside 0..=65535
     let _ = port;
-    // IPv6 and CIDR parsing (parse_ip, parse_cidr) have no Rust binding yet.
+    // IPv6 and CIDR parsing (Idris 2 parseIPv6, parseCIDR) have no Rust binding yet.
     Ok(())
 }
 ----

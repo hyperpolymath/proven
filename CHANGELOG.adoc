@@ -4,6 +4,13 @@ All notable changes to *proven* are documented here.
 
 === Unreleased
 
+* Four statements labelled "Proof:" in SafeShell and SafeSignal had no proof.
+All four are settled: three are now proved, and `+escapedHasNoUnquotedMeta+`,
+which was false, is replaced by the proved `+escapedReadsBack+`.
+* `+Eq Signal+` now compares all 29 signals. It used to answer True for SIGHUP,
+SIGINT and SIGQUIT only, so `+canCatch SIGKILL+` was True.
+* `+Proven.SafeShell.Proofs+` did not compile and was not built. It compiles, and
+both package files now build it.
 * Creating remaining 12 server apps (proven-httpd through proven-wasm)
 * GPU/VPU/TPU/Crypto hardware backend modules
 * Framework convenience re-export modules (Web, Crypto, Network, Data,

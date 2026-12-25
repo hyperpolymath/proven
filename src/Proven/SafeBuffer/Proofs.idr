@@ -154,7 +154,7 @@ writeAddsOne :
   -> write x buf = Just buf' -> dynLength buf' = S (dynLength buf)
 writeAddsOne x buf buf' prf with (isFull buf)
   writeAddsOne x buf buf' prf | True  = case prf of Refl impossible
-  writeAddsOne x buf buf' prf | False = case prf of Refl => lengthSnoc buf.content x
+  writeAddsOne x buf buf' prf | False = case prf of Refl => lengthSnoc x buf.content
 
 ||| DISCHARGED: `writeMany` extends content by `length xs`. Same
 ||| with-pattern on `length xs > remaining buf`. `False` arm gives

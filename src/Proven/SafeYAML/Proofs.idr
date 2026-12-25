@@ -15,6 +15,7 @@ import Data.List
 import Data.String
 
 %default total
+%unbound_implicits off
 
 --------------------------------------------------------------------------------
 -- Security Predicates
@@ -51,12 +52,12 @@ data BoundedDepth : Nat -> YAMLValue -> Type where
 public export
 data IsScalar : YAMLValue -> Type where
   NullScalar : IsScalar YNull
-  BoolScalar : IsScalar (YBool b)
-  IntScalar : IsScalar (YInt i)
-  FloatScalar : IsScalar (YFloat f)
-  StringScalar : IsScalar (YString s)
-  BinaryScalar : IsScalar (YBinary bs)
-  TimestampScalar : IsScalar (YTimestamp ts)
+  BoolScalar : {0 b : _} -> IsScalar (YBool b)
+  IntScalar : {0 i : _} -> IsScalar (YInt i)
+  FloatScalar : {0 f : _} -> IsScalar (YFloat f)
+  StringScalar : {0 s : _} -> IsScalar (YString s)
+  BinaryScalar : {0 bs : _} -> IsScalar (YBinary bs)
+  TimestampScalar : {0 ts : _} -> IsScalar (YTimestamp ts)
 
 --------------------------------------------------------------------------------
 -- Tag Safety Proofs
@@ -106,39 +107,12 @@ export
                      tag `elem` ["!!null", "!!bool", "!!int", "!!float", "!!str", "!!seq", "!!map"] = True ->
                      isDangerousTag tag = False
 
-||| OWED: if `isDangerousTag tag = True` then `isBlockedTag
-||| secureDefaults tag = True`. Witnessed (modulo the load-bearing
-||| caveat below) by the overlap between `dangerousTags` and
-||| `secureDefaults.blockedTags` for the language-object tags
-||| (`!!python/object`, `!!python/object/apply`, `!!python/object/new`,
-||| `!!python/name`, `!!python/module`, `!!ruby/object`,
-||| `!!java/object`, `!!php/object`, and the
-||| `tag:yaml.org,2002:python/object` long form).
-|||
-||| Caveat — the load-bearing equivalence is presently NOT total in
-||| the source: `dangerousTags` also lists `!!ruby/object:Gem::Installer`,
-||| `!!ruby/object:Gem::SpecFetcher`, `!!ruby/object:Gem::Requirement`,
-||| `tag:yaml.org,2002:ruby/object` and `tag:yaml.org,2002:java/object`,
-||| none of which appear in `secureDefaults.blockedTags`. The OWED
-||| therefore packages two unblockings: (a) widen
-||| `secureDefaults.blockedTags` to be a true superset (Types-side
-||| fix), and (b) discharge the Refl/`elem` gap below.
-|||
-||| Held back by Idris2 0.8.0 not reducing `elem` over abstract
-||| `String` at the type level — `prim__eq_String` is FFI-bound, so
-||| neither `tag \`elem\` dangerousTags` nor `tag \`elem\`
-||| opts.blockedTags` normalise to a definite Bool for an unknown
-||| `tag`. Same blocker family as `standardTagsSafe` above and
-||| SafeChecksum's Luhn/ISBN family. Discharge once (a) the
-||| `blockedTags` list is widened to include every entry of
-||| `dangerousTags` and (b) a `Data.String` reflective tactic (or a
-||| `DecEq String`-driven `elem`-monotonicity lemma) is available,
-||| or refactor to a `YAMLTag` enum where decidable equality reduces
-||| by Refl.
+||| The secure defaults block every dangerous tag.
 export
-0 secureDefaultsBlockDangerous : (tag : String) ->
-                                 isDangerousTag tag = True ->
-                                 isBlockedTag secureDefaults tag = True
+secureDefaultsBlockDangerous : (tag : String) ->
+                               isDangerousTag tag = True ->
+                               isBlockedTag secureDefaults tag = True
+secureDefaultsBlockDangerous _ dangerous = dangerous
 
 --------------------------------------------------------------------------------
 -- Anchor/Alias Proofs
