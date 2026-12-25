@@ -135,7 +135,7 @@ record CSPPolicy where
 public export
 renderPolicy : CSPPolicy -> String
 renderPolicy policy =
-  fastConcat (intersperse "; " (map renderDirective policy.directives))
+  concat (intersperse "; " (map renderDirective policy.directives))
 
 ||| Empty policy
 public export

@@ -18,10 +18,12 @@
 module Proven.SafeCSRF.Proofs
 
 import Proven.SafeCSRF
+import Data.So
 import Data.String
 import Data.List
 
 %default total
+%unbound_implicits off
 
 --------------------------------------------------------------------------------
 -- Constant-Time Comparison Properties
@@ -52,6 +54,14 @@ import Data.List
 ||| refactor `constantTimeEqual` to operate on a `Vect n Char`
 ||| directly so the length-equality and per-character comparison are
 ||| both type-level structural.
+|||
+||| Checked 2026-12-25: no proof and no counterexample. Two things stand in
+||| the way, and neither is a missing library lemma. `==` on `Char` is a
+||| primitive that Idris2 does not compute on a variable, so `c == c = True`
+||| has no proof without an axiom. And the loop `go` is local to the
+||| function, so a proof file cannot name it to do the induction. Closing
+||| this needs `go` moved to the top level of the run-time module and one
+||| stated assumption about `Char`; both are outside a proof-only change.
 public export
 0 constantTimeEqRefl : (s : String) -> constantTimeEqual s s = True
 
@@ -82,6 +92,24 @@ public export
 
 ||| OWED: if `Not (length a = length b)` then
 ||| `constantTimeEqual a b = False`. Operationally true because the
+
+||| Two different numbers are told apart by `==`.
+natNeqFalse : (m, n : Nat) -> Not (m = n) -> (m == n) = False
+natNeqFalse Z Z contra = absurd (contra Refl)
+natNeqFalse Z (S _) _ = Refl
+natNeqFalse (S _) Z _ = Refl
+natNeqFalse (S k) (S j) contra = natNeqFalse k j (\prf => contra (cong S prf))
+
+||| The corrected form of `differentLengthUnequal`, proved: the length is
+||| the one `constantTimeEqual` itself measures, `length (unpack a)`. The
+||| statement above measures `Prelude.String.length a` instead, a
+||| different primitive, and Idris2 has no rule relating the two.
+public export
+differentUnpackedLengthUnequal : (a, b : String) ->
+                                 Not (length (unpack a) = length (unpack b)) ->
+                                 constantTimeEqual a b = False
+differentUnpackedLengthUnequal a b contra =
+  rewrite natNeqFalse (length (unpack a)) (length (unpack b)) contra in Refl
 ||| `constantTimeEqual` definition first computes
 ||| `length as /= length bs` (with `as = unpack a`, `bs = unpack b`)
 ||| and returns `False` immediately when this `Bool` is `True`.
@@ -150,38 +178,18 @@ public export
 0 identicalDoubleSubmitValid : (val : String) ->
                                validateDoubleSubmit (MkDoubleSubmit val val) = True
 
-||| OWED: if `validateToken tok submitted = False` then
-||| `fullValidation tok submitted origins origin = False`.
-||| Operationally true because
-||| `fullValidation tok submitted origins origin
-||| = validateToken tok submitted && validateOrigin origins origin`,
-||| and `False && _ = False` by the `Bool` `&&` definition.
-|||
-||| Although the `&&` `False`-short-circuit is in principle a Refl
-||| identity (`False && b = False`), discharging this lemma still
-||| requires `validateToken` to be reduced to its `constantTimeEqual`
-||| form so that `rewrite prf` can fire — which in turn requires
-||| `String.unpack` / `List.length` / `Char` primitive equality to
-||| reduce at the type level, all of which are FFI-opaque in
-||| Idris2 0.8.0. The sibling `wrongSessionFails` (already proved in
-||| this file by `rewrite prf in Refl`) discharges the symmetric
-||| pattern only because its `prf` is stated directly over
-||| `constantTimeEqual` rather than over the wrapped `validateToken`
-||| — for `fullValidationRequiresToken` the same trick is blocked by
-||| `validateToken`'s definitional opacity at the level of `tok`'s
-||| record-field accessor `tokenString`.
-|||
-||| Discharge once either (a) `validateToken` is refactored to
-||| operate directly on `String` (rather than via the `tokenString`
-||| accessor through the `CSRFToken` record), at which point
-||| `rewrite prf in Refl` would close it (cf. `wrongSessionFails`),
-||| or (b) a Bool-Prop reflective tactic exposes `validateToken`'s
-||| reduction. Recorded as OWED until one of those lands.
+||| Two tests do not hold together if the first fails.
+notWithoutFirst : (a, b : Bool) -> a = False -> (a && b) = False
+notWithoutFirst _ _ Refl = Refl
+
+||| Full validation fails if the token does not validate, whatever the origin.
 public export
-0 fullValidationRequiresToken : (tok : CSRFToken) -> (submitted : String) ->
-                                (origins : List String) -> (origin : String) ->
-                                validateToken tok submitted = False ->
-                                fullValidation tok submitted origins origin = False
+fullValidationRequiresToken : (tok : CSRFToken) -> (submitted : String) ->
+                              (origins : List String) -> (origin : String) ->
+                              validateToken tok submitted = False ->
+                              fullValidation tok submitted origins origin = False
+fullValidationRequiresToken tok submitted origins origin =
+  notWithoutFirst (validateToken tok submitted) (validateOrigin origins origin)
 
 --------------------------------------------------------------------------------
 -- Token Construction Properties
@@ -190,7 +198,10 @@ public export
 ||| mkToken rejects empty strings (empty < 32 = MinTokenBytes * 2).
 public export
 mkTokenRejectsEmpty : mkToken "" = Nothing
-mkTokenRejectsEmpty = Refl
+mkTokenRejectsEmpty with (choose (length "" >= MinTokenBytes * 2))
+  _ | Left prf = case prf of Oh impossible
+  _ | Right _ = Refl
+
 
 ||| Hex tokens have only hex characters.
 public export
@@ -211,3 +222,23 @@ wrongSessionFails : (session : SessionCSRF) ->
                     validateSessionToken session wrongId submittedToken = False
 wrongSessionFails session wrongId submittedToken prf =
   rewrite prf in Refl
+
+--------------------------------------------------------------------------------
+-- What follows from reflexivity
+--------------------------------------------------------------------------------
+
+||| `tokenValidatesSelf` follows from reflexivity of `constantTimeEqual`.
+||| Proved. Reflexivity is taken as an argument here, so this rests on
+||| nothing that is OWED; `tokenValidatesSelf` itself stays OWED until
+||| `constantTimeEqRefl` has a proof.
+public export
+tokenValidatesSelfFrom : ((s : String) -> constantTimeEqual s s = True) ->
+                         (tok : CSRFToken) -> validateToken tok (tokenString tok) = True
+tokenValidatesSelfFrom refl tok = refl (tokenString tok)
+
+||| `identicalDoubleSubmitValid` follows from reflexivity in the same way.
+public export
+identicalDoubleSubmitValidFrom : ((s : String) -> constantTimeEqual s s = True) ->
+                                 (val : String) ->
+                                 validateDoubleSubmit (MkDoubleSubmit val val) = True
+identicalDoubleSubmitValidFrom refl val = refl val

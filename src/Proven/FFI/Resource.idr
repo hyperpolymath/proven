@@ -21,34 +21,28 @@ U64ResourceHandle = ResourceHandle Bits64
 --------------------------------------------------------------------------------
 
 export
-%foreign "C:idris_proven_resource_new_handle,proven"
 ffi_resource_new_handle : Bits64 -> PrimIO U64ResourceHandle
-ffi_resource_new_handle id = toPrim (newHandle id)
+ffi_resource_new_handle id = toPrim (pure (newHandle id))
 
 export
-%foreign "C:idris_proven_resource_mark_acquired,proven"
 ffi_resource_mark_acquired : U64ResourceHandle -> Bits64 -> PrimIO U64ResourceHandle
-ffi_resource_mark_acquired handle timestamp = toPrim (markAcquired (cast timestamp) handle)
+ffi_resource_mark_acquired handle timestamp = toPrim (pure (markAcquired (cast timestamp) handle))
 
 export
-%foreign "C:idris_proven_resource_mark_released,proven"
 ffi_resource_mark_released : U64ResourceHandle -> Bits64 -> PrimIO U64ResourceHandle
-ffi_resource_mark_released handle timestamp = toPrim (markReleased (cast timestamp) handle)
+ffi_resource_mark_released handle timestamp = toPrim (pure (markReleased (cast timestamp) handle))
 
 export
-%foreign "C:idris_proven_resource_is_held,proven"
 ffi_resource_is_held : U64ResourceHandle -> PrimIO Bool
-ffi_resource_is_held handle = toPrim (isHeld handle)
+ffi_resource_is_held handle = toPrim (pure (isHeld handle))
 
 export
-%foreign "C:idris_proven_resource_get_state,proven"
 ffi_resource_get_state : U64ResourceHandle -> PrimIO Bits32
-ffi_resource_get_state handle = toPrim $ case handle.state of
+ffi_resource_get_state handle = toPrim $ pure $ case handle.state of
   Unacquired => 0
   Acquired => 1
   Released => 2
 
 export
-%foreign "C:idris_proven_resource_free_handle,proven"
 ffi_resource_free_handle : U64ResourceHandle -> PrimIO ()
-ffi_resource_free_handle handle = toPrim ()
+ffi_resource_free_handle handle = toPrim (pure ())

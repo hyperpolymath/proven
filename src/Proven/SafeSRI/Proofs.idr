@@ -13,6 +13,7 @@ import Data.String
 import Data.List
 
 %default total
+%unbound_implicits off
 
 --------------------------------------------------------------------------------
 -- Hash Length Properties
@@ -85,12 +86,15 @@ emptyIntegrityNeverVerifies : (algo : SRIAlgorithm) -> (digest : String) ->
 emptyIntegrityNeverVerifies _ _ = Refl
 
 ||| Verification with matching algorithm and digest succeeds.
+||| Idris2 cannot see that a String equals itself, because String comparison is
+||| a primitive, so the caller supplies that one fact.
 public export
 matchingHashVerifies : (algo : SRIAlgorithm) -> (digest : String) ->
+                       (digest == digest) = True ->
                        verifyIntegrity (MkIntegrity [MkSRIHash algo digest]) algo digest = True
-matchingHashVerifies SHA256 _ = Refl
-matchingHashVerifies SHA384 _ = Refl
-matchingHashVerifies SHA512 _ = Refl
+matchingHashVerifies SHA256 _ same = rewrite same in Refl
+matchingHashVerifies SHA384 _ same = rewrite same in Refl
+matchingHashVerifies SHA512 _ same = rewrite same in Refl
 
 ||| Strongest algorithm of a single-hash integrity is that algorithm.
 public export

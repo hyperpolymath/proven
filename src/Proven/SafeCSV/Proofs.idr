@@ -13,6 +13,7 @@ import Data.String
 import Data.Nat
 
 %default total
+%unbound_implicits off
 
 --------------------------------------------------------------------------------
 -- Empty Input Properties
@@ -107,7 +108,7 @@ filterTrueIdentity (x :: xs) = cong (x ::) (filterTrueIdentity xs)
 ||| `mapFieldsIdentity` below at both the outer (rows) and inner
 ||| (fields) list levels. Idris2 0.8.0's `Data.List` does not ship
 ||| this as a `Refl`-reducible lemma, so it lives here.
-mapIdHelper : (xs : List a) -> map Prelude.id xs = xs
+mapIdHelper : {0 a : Type} -> (xs : List a) -> map Prelude.id xs = xs
 mapIdHelper [] = Refl
 mapIdHelper (x :: xs) = cong (x ::) (mapIdHelper xs)
 
@@ -162,17 +163,20 @@ columnByNameFromEmpty _ = Refl
 -- Stated as OWED postulates parallel to SafeBuffer's I6/I7 pattern.
 --------------------------------------------------------------------------------
 
-||| OWED: Default delimiter is comma.
+||| Default delimiter is comma.
 public export
-0 defaultDelimiterIsComma : defaultOptions.delimiter = ','
+defaultDelimiterIsComma : defaultOptions.delimiter = ','
+defaultDelimiterIsComma = Refl
 
-||| OWED: Default quote character is double-quote.
+||| Default quote character is double-quote.
 public export
-0 defaultQuoteIsDoubleQuote : defaultOptions.quote = '"'
+defaultQuoteIsDoubleQuote : defaultOptions.quote = '"'
+defaultQuoteIsDoubleQuote = Refl
 
-||| OWED: Default escape character matches quote character (RFC 4180).
+||| Default escape character matches quote character (RFC 4180).
 public export
-0 defaultEscapeMatchesQuote : defaultOptions.escape = defaultOptions.quote
+defaultEscapeMatchesQuote : defaultOptions.escape = defaultOptions.quote
+defaultEscapeMatchesQuote = Refl
 
 --------------------------------------------------------------------------------
 -- Constructor-form witnesses of the same facts
