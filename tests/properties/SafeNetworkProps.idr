@@ -5,6 +5,7 @@ module SafeNetworkProps
 import Proven.Core
 import Proven.SafeNetwork
 import Data.Maybe
+import Data.Vect
 import System
 
 %default total
@@ -100,4 +101,37 @@ runNetworkProperties = do
     (map portValue (parsePort "8080") == Just 8080 &&
      map portValue (parsePort "65535") == Just 65535 &&
      isNothing (parsePort "65536"))
+  -- Moved from the retired tests/unit/SafeNetworkUnit.idr. Its isPublic,
+  -- isWellKnown/isRegistered/isDynamic and Integer-taking parsePort are now
+  -- isGlobalIPv4, isSystemPort/isRegisteredPort/isDynamicPort and
+  -- parsePort : String -> Maybe Port.
+  check "IPv4 boundary addresses parse: 0.0.0.0 = anyAddress, 255.255.255.255 = broadcast"
+    (parseIPv4 "0.0.0.0" == Just (MkIPv4 0 0 0 0) &&
+     parseIPv4 "255.255.255.255" == Just (MkIPv4 255 255 255 255))
+  check "parsed 127.0.0.1 is loopback; parsed 8.8.8.8 is globally routable"
+    (map (isLoopback . IPv4Addr) (parseIPv4 "127.0.0.1") == Just True &&
+     map isGlobalIPv4 (parseIPv4 "8.8.8.8") == Just True)
+  check "IPv6 :: is unspecified; 2001:db8::1 and the full form parse to their segments"
+    (map isUnspecifiedIPv6 (parseIPv6 "::") == Just True &&
+     parseIPv6 "2001:db8::1" == Just (MkIPv6 [0x2001, 0xdb8, 0, 0, 0, 0, 0, 1]) &&
+     parseIPv6 "2001:0db8:85a3:0000:0000:8a2e:0370:7334" ==
+       Just (MkIPv6 [0x2001, 0x0db8, 0x85a3, 0, 0, 0x8a2e, 0x0370, 0x7334]))
+  check "malformed IPv6 rejected (not:valid:ipv6, nine groups)"
+    (isNothing (parseIPv6 "not:valid:ipv6") && isNothing (parseIPv6 "1:2:3:4:5:6:7:8:9"))
+  check "CIDR 10.0.0.0/8 and 0.0.0.0/0 parse with their network and prefix; no prefix rejected"
+    (map (\c => (network c, prefixValue (pfxLen c))) (parseCIDR "10.0.0.0/8") == Just ((10, 0, 0, 0), 8) &&
+     map (\c => (network c, prefixValue (pfxLen c))) (parseCIDR "0.0.0.0/0") == Just ((0, 0, 0, 0), 0) &&
+     isNothing (parseCIDR "192.168.1.0"))
+  check "CIDR containment: 192.168.1.100 in 192.168.1.0/24, 192.168.2.1 not"
+    (map (\c => contains c (192, 168, 1, 100)) (parseCIDR "192.168.1.0/24") == Just True &&
+     map (\c => contains c (192, 168, 2, 1)) (parseCIDR "192.168.1.0/24") == Just False)
+  check "parsePort accepts 1, 80, 443 with their values; rejects -1"
+    (map portValue (parsePort "1") == Just 1 && map portValue (parsePort "80") == Just 80 &&
+     map portValue (parsePort "443") == Just 443 && isNothing (parsePort "-1"))
+  check "port classes: 22 system (well-known), 8080 registered, 50000 dynamic"
+    (map isSystemPort (parsePort "22") == Just True &&
+     map isRegisteredPort (parsePort "8080") == Just True &&
+     map isDynamicPort (parsePort "50000") == Just True)
+  check "well-known service ports: httpPort 80, httpsPort 443, sshPort 22"
+    (portValue httpPort == 80 && portValue httpsPort == 443 && portValue sshPort == 22)
   putStrLn ""
