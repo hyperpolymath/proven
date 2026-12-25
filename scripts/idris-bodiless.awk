@@ -97,28 +97,37 @@ function lhs_of(s,    i, n, ch, a, b) {
   return ""
 }
 function has_eq(s) { return lhs_of(s " ") != "" || s ~ /^[[:space:]]*=/ }
-# Mark every name a clause left-hand side can define: its head, an (op) or
-# (.field) head, backticked infix names and bare operators at paren depth 0.
-function mark_clause(r,    lhs, head, m, d, i, ch, tok) {
+# Mark the one name a clause left-hand side defines. An infix clause, with a
+# backticked name or a bare operator at paren depth 0, defines that infix name
+# only: its operands, the leading identifier included, are patterns, never the
+# function being defined. Otherwise the head is a prefix name or an (op) or
+# (.field) head. "@" (as-pattern), "." (dot pattern) and "|" (with-clause
+# separator) are not infix names.
+function mark_clause(r,    lhs, head, infix, d, i, j, ch, tok, nm) {
   lhs = lhs_of(r)
   if (lhs == "") lhs = r
   sub(/[[:space:]](with|impossible)([[:space:]].*)?$/, "", lhs)
-  if (match(r, /^\([^()[:space:]]+\)/)) { head = substr(r, 2, RLENGTH - 2); defd[sid[st] SUBSEP head] = 1 }
-  else if (match(r, /^[A-Za-z_][A-Za-z0-9_']*/)) { head = substr(r, 1, RLENGTH); defd[sid[st] SUBSEP head] = 1 }
-  m = lhs
-  while (match(m, /`[A-Za-z_][A-Za-z0-9_'.]*`/)) {
-    tok = substr(m, RSTART + 1, RLENGTH - 2); sub(/.*\./, "", tok)
-    defd[sid[st] SUBSEP tok] = 1; m = substr(m, RSTART + RLENGTH)
-  }
-  d = 0; tok = ""
+  d = 0; tok = ""; infix = ""
   for (i = 1; i <= length(lhs) + 1; i++) {
     ch = (i <= length(lhs)) ? substr(lhs, i, 1) : " "
+    if (d == 0 && ch ~ /[!#$%&*+.\/<=>?@\\^|~:-]/) { tok = tok ch; continue }
+    if (tok != "" && tok != "@" && tok != "." && tok != "|" && infix == "") infix = tok
+    tok = ""
     if (ch == "(" || ch == "[" || ch == "{") d++
     else if (ch == ")" || ch == "]" || ch == "}") d--
-    if (d == 0 && ch ~ /[!#$%&*+.\/<=>?@\\^|~:-]/) { tok = tok ch; continue }
-    if (tok != "" && tok != "@" && tok != ".") defd[sid[st] SUBSEP tok] = 1
-    tok = ""
+    else if (d == 0 && ch == "`") {
+      j = index(substr(lhs, i + 1), "`")
+      if (j > 0) {
+        nm = substr(lhs, i + 1, j - 1)
+        if (nm ~ /^[A-Za-z_][A-Za-z0-9_'.]*$/ && infix == "") { sub(/.*\./, "", nm); infix = nm }
+        i += j
+      }
+    }
   }
+  if (infix != "") head = infix
+  else if (match(r, /^\([^()[:space:]]+\)/)) head = substr(r, 2, RLENGTH - 2)
+  else if (match(r, /^[A-Za-z_][A-Za-z0-9_']*/)) head = substr(r, 1, RLENGTH)
+  if (head != "") defd[sid[st] SUBSEP head] = 1
   return head
 }
 function open_where(    kind, label) {
@@ -182,6 +191,8 @@ FNR == 1 {
   else if (r ~ /^1[[:space:]]/) { q = "linear"; sub(/^1[[:space:]]+/, "", r) }
   cur_text = r
   if (r ~ /^(module|import)([[:space:]]|$)/) { pend_foreign = 0; next }
+  # A fixity declaration names an operator without defining it.
+  if (r ~ /^(infix|infixl|infixr|prefix|typebind|autobind)[[:space:]]/) { pend_foreign = 0; next }
   if (match(r, /^namespace[[:space:]]+[A-Za-z0-9_.]+/)) {
     lab = substr(r, 1, RLENGTH); sub(/^namespace[[:space:]]+/, "", lab)
     push("namespace", ind, lab, 1); cur_where = 1; next

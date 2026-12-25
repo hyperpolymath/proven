@@ -127,6 +127,14 @@ prim__commented : Int -> Int
 x <+> y = x + y
 plus2 : Nat -> Nat -> Nat
 a `plus2` b = a + b
+export infixl 5 <->
+export infixr 6 <=>
+-- An infix clause defines its operator, never its left operand.
+leftOp : Nat
+(<->) : Nat -> Nat -> Nat
+leftOp <-> y = y
+-- A fixity declaration names an operator without defining it.
+(<=>) : Nat -> Nat -> Nat
 
 Alias : Type
 Alias = String
@@ -173,6 +181,13 @@ useWhere x = helper x
     helper y = y
     localHole : Nat
 
+infixWhere : Nat -> Nat
+infixWhere n = n `combine` n
+  where
+    x : Nat
+    combine : Nat -> Nat -> Nat
+    x `combine` y = y
+
 withClause : Nat -> Nat
 withClause n with (n)
   withClause n | Z = Z
@@ -192,6 +207,9 @@ cat > "$work/hz/want.tsv" <<'TSV'
 -	>>>	runtime	bodiless
 -	<+>	runtime	defined
 -	plus2	runtime	defined
+-	leftOp	runtime	bodiless
+-	<->	runtime	defined
+-	<=>	runtime	bodiless
 -	Alias	runtime	defined
 -	Postulated	runtime	bodiless
 Inner	innerHole	runtime	bodiless
@@ -209,6 +227,9 @@ data	::	runtime	member
 -	useWhere	runtime	defined
 useWhere.where	helper	runtime	defined
 useWhere.where	localHole	runtime	bodiless
+-	infixWhere	runtime	defined
+infixWhere.where	x	runtime	bodiless
+infixWhere.where	combine	runtime	defined
 -	withClause	runtime	defined
 TSV
 if ! diff -u "$work/hz/want.tsv" "$work/hz/got.tsv" >&2; then
