@@ -17,3 +17,8 @@ Proven.FFI.HeaderBorrow|alone|Checked by scripts/test-header-borrow.sh
 Proven.FFI.HeaderBoundary|alone|Checked by scripts/test-header-boundary.sh
 Proven.FFI.RefCBits8|alone|Checked by scripts/test-refc-decoder.sh
 
+Proven.Callbacks|broken|registerCallback does not type-check
+Proven.FFI.Buffer|broken|Does not parse: a variable is named data, a reserved word
+Proven.FFI.Echidna|broken|Does not parse
+Proven.FFI.LRU|broken|Defines its foreign functions twice
+Proven.FFI.Resource|broken|Defines its foreign functions twice
