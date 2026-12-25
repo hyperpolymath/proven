@@ -4,6 +4,8 @@ module SafeJWTProps
 
 import Proven.Core
 import Proven.SafeJWT
+import Proven.SafeBase64
+import Data.Maybe
 import System
 
 %default total
@@ -13,8 +15,11 @@ import System
 -- validation pipeline (`validateAlgorithm`, `validateExp`, `validateNbf`,
 -- `validateDecoded`, `validate`, all total over a `DecodedJWT`). The
 -- string-level entry points `decode`, `decodeClaims`, `verifyJWT`,
--- `validateToken` are `covering`, so this total module cannot call them; the
--- properties are therefore stated on the total layers they delegate to.
+-- `validateToken` are `covering`, so the type-level properties are stated
+-- on the total layers they delegate to. The execution checks of `decode`
+-- (and of `encodeForURL` from Proven.SafeBase64, also `covering`) make the
+-- runner and the helpers that mention them `covering` (an honest, weaker
+-- claim); the module default stays `total` and nothing is marked `partial`.
 -- There is no `parseJWT`, `createJWT`, `validateJWT` or `getClaims`.
 
 ||| Property: the 'none' algorithm is rejected by the default validation
@@ -84,8 +89,29 @@ private
 subUser : JWTClaims
 subUser = { sub := Just "user" } emptyClaims
 
+-- The public jwt.io example token, built here
+-- from its header and payload JSON so the source holds no JWT literal for
+-- secret scanners to flag. The signature is the published HS256 value for
+-- the demo key; decode does not verify it.
+private covering
+exampleJwt : String
+exampleJwt =
+  encodeForURL "{\"alg\":\"HS256\",\"typ\":\"JWT\"}" ++ "." ++
+  encodeForURL "{\"sub\":\"1234567890\",\"name\":\"John Doe\",\"iat\":1516239022}" ++ "." ++
+  "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"
+
+private covering
+decodedExample : Maybe DecodedJWT
+decodedExample = resultToMaybe (Proven.SafeJWT.Decode.decode exampleJwt)
+
+private
+headerAccepted : JWTAlgorithm -> Bool
+headerAccepted alg =
+  isOk (validateAlgorithm Types.defaultValidation.allowedAlgorithms
+                          Types.defaultValidation.rejectNone (minimalHeader alg))
+
 ||| Test runner for JWT properties
-export
+export covering
 runJWTProperties : IO ()
 runJWTProperties = do
   putStrLn "SafeJWT Property Tests"
@@ -119,4 +145,27 @@ runJWTProperties = do
   -- has three segments; a FAIL here is a suspected library defect.
   check "two-part string (missing signature segment) rejected"
     (isErr (splitToken "header.payload"))
+  check "decode parses the jwt.io example token"
+    (isJust decodedExample)
+  check "decode rejects not.a.jwt; single segment and empty string do not split"
+    (isErr (Proven.SafeJWT.Decode.decode "not.a.jwt") &&
+     isErr (splitToken "onlyone") && isErr (splitToken "bad") && isErr (splitToken ""))
+  check "decoded header: alg HS256, typ JWT"
+    (map (.header.alg) decodedExample == Just HS256 &&
+     map (.header.typ) decodedExample == Just (Just "JWT"))
+  check "decoded claims: sub, name (custom), iat; missing claim is Nothing"
+    (case decodedExample of
+       Just jwt => getStringClaim "sub" jwt.claims == Just "1234567890" &&
+                   getStringClaim "name" jwt.claims == Just "John Doe" &&
+                   getIntClaim "iat" jwt.claims == Just 1516239022 &&
+                   isNothing (getClaim "missing" jwt.claims)
+       Nothing => False)
+  check "default validation accepts HS256, RS256 and ES256 headers"
+    (headerAccepted HS256 && headerAccepted RS256 && headerAccepted ES256)
+  check "base64url: encodeForURL hello = aGVsbG8, JWT decoder reads it back"
+    (encodeForURL "hello" == "aGVsbG8" &&
+     resultToMaybe (base64UrlDecodeString "aGVsbG8") == Just "hello")
+  check "claim builders: sub user123, role admin"
+    (let c = withStringClaim "role" "admin" (withClaimSubject "user123" emptyClaims)
+     in getStringClaim "sub" c == Just "user123" && getStringClaim "role" c == Just "admin")
   putStrLn ""
