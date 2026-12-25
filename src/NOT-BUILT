@@ -1,0 +1,24 @@
+# Files under src that proven.ipkg does not build, one per line:
+#
+#   <module>|<state>|<reason>
+#
+# state is what `idris2 --check` answers for the file on its own:
+#   alone    it compiles. It is a program, or belongs to a check of its own.
+#   broken   it does not compile. Nothing in it counts as proved.
+#
+# scripts/check-src-coverage.sh fails if a file under src is neither built by
+# proven.ipkg nor listed here, and if a listed file no longer matches its state.
+# So when a broken file is repaired, take its line out and add it to proven.ipkg.
+
+Main|alone|Test program for the tensor exports, built by test-simple.ipkg
+Proven.FFI.Main|alone|Program of the RefC build, built by proven-ffi.ipkg
+Proven.FFI.HeaderKernelMain|alone|Program built by scripts/build-header-refc.sh
+Proven.FFI.HeaderBorrow|alone|Checked by scripts/test-header-borrow.sh
+Proven.FFI.HeaderBoundary|alone|Checked by scripts/test-header-boundary.sh
+Proven.FFI.RefCBits8|alone|Checked by scripts/test-refc-decoder.sh
+
+Proven.Callbacks|broken|registerCallback does not type-check
+Proven.FFI.Buffer|broken|Does not parse: a variable is named data, a reserved word
+Proven.FFI.Echidna|broken|Does not parse
+Proven.FFI.LRU|broken|Defines its foreign functions twice
+Proven.FFI.Resource|broken|Defines its foreign functions twice

@@ -250,6 +250,7 @@ modules = Proven
         , Proven.SafeISA
         -- Shell-specific modules (for valence-shell integration)
         , Proven.SafeShell
+        , Proven.SafeShell.Proofs
         , Proven.SafePipe
         , Proven.SafeProcess
         , Proven.SafeSignal

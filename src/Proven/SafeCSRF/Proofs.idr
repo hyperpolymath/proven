@@ -18,10 +18,12 @@
 module Proven.SafeCSRF.Proofs
 
 import Proven.SafeCSRF
+import Data.So
 import Data.String
 import Data.List
 
 %default total
+%unbound_implicits off
 
 --------------------------------------------------------------------------------
 -- Constant-Time Comparison Properties
@@ -150,38 +152,18 @@ public export
 0 identicalDoubleSubmitValid : (val : String) ->
                                validateDoubleSubmit (MkDoubleSubmit val val) = True
 
-||| OWED: if `validateToken tok submitted = False` then
-||| `fullValidation tok submitted origins origin = False`.
-||| Operationally true because
-||| `fullValidation tok submitted origins origin
-||| = validateToken tok submitted && validateOrigin origins origin`,
-||| and `False && _ = False` by the `Bool` `&&` definition.
-|||
-||| Although the `&&` `False`-short-circuit is in principle a Refl
-||| identity (`False && b = False`), discharging this lemma still
-||| requires `validateToken` to be reduced to its `constantTimeEqual`
-||| form so that `rewrite prf` can fire — which in turn requires
-||| `String.unpack` / `List.length` / `Char` primitive equality to
-||| reduce at the type level, all of which are FFI-opaque in
-||| Idris2 0.8.0. The sibling `wrongSessionFails` (already proved in
-||| this file by `rewrite prf in Refl`) discharges the symmetric
-||| pattern only because its `prf` is stated directly over
-||| `constantTimeEqual` rather than over the wrapped `validateToken`
-||| — for `fullValidationRequiresToken` the same trick is blocked by
-||| `validateToken`'s definitional opacity at the level of `tok`'s
-||| record-field accessor `tokenString`.
-|||
-||| Discharge once either (a) `validateToken` is refactored to
-||| operate directly on `String` (rather than via the `tokenString`
-||| accessor through the `CSRFToken` record), at which point
-||| `rewrite prf in Refl` would close it (cf. `wrongSessionFails`),
-||| or (b) a Bool-Prop reflective tactic exposes `validateToken`'s
-||| reduction. Recorded as OWED until one of those lands.
+||| Two tests do not hold together if the first fails.
+notWithoutFirst : (a, b : Bool) -> a = False -> (a && b) = False
+notWithoutFirst _ _ Refl = Refl
+
+||| Full validation fails if the token does not validate, whatever the origin.
 public export
-0 fullValidationRequiresToken : (tok : CSRFToken) -> (submitted : String) ->
-                                (origins : List String) -> (origin : String) ->
-                                validateToken tok submitted = False ->
-                                fullValidation tok submitted origins origin = False
+fullValidationRequiresToken : (tok : CSRFToken) -> (submitted : String) ->
+                              (origins : List String) -> (origin : String) ->
+                              validateToken tok submitted = False ->
+                              fullValidation tok submitted origins origin = False
+fullValidationRequiresToken tok submitted origins origin =
+  notWithoutFirst (validateToken tok submitted) (validateOrigin origins origin)
 
 --------------------------------------------------------------------------------
 -- Token Construction Properties
@@ -190,7 +172,10 @@ public export
 ||| mkToken rejects empty strings (empty < 32 = MinTokenBytes * 2).
 public export
 mkTokenRejectsEmpty : mkToken "" = Nothing
-mkTokenRejectsEmpty = Refl
+mkTokenRejectsEmpty with (choose (length "" >= MinTokenBytes * 2))
+  _ | Left prf = case prf of Oh impossible
+  _ | Right _ = Refl
+
 
 ||| Hex tokens have only hex characters.
 public export

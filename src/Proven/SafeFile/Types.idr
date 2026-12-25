@@ -37,7 +37,7 @@ record SafePath where
   ||| The path string
   path : String
   ||| Proof path is bounded
-  0 bounded : length (unpack path) <= maxPathLength = True
+  0 bounded : length (unpack path) <= Proven.SafeFile.Types.maxPathLength = True
 
 ||| Try to create a safe path
 public export
@@ -59,7 +59,7 @@ record PathComponent where
   ||| The component string
   component : String
   ||| Proof component is bounded
-  0 bounded : length (unpack component) <= maxFilenameLength = True
+  0 bounded : length (unpack component) <= Proven.SafeFile.Types.maxFilenameLength = True
 
 ||| Try to create path component
 public export

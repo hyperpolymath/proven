@@ -69,13 +69,6 @@ data Signal
   | SIGIO     -- I/O now possible
   | SIGSYS    -- Bad system call
 
-Eq Signal where
-  SIGHUP == SIGHUP = True
-  SIGINT == SIGINT = True
-  SIGQUIT == SIGQUIT = True
-  -- ... (all other comparisons)
-  _ == _ = False
-
 ||| Signal actions
 public export
 data SignalAction
@@ -147,6 +140,11 @@ signalToInt SIGPROF = 27
 signalToInt SIGWINCH = 28
 signalToInt SIGIO = 29
 signalToInt SIGSYS = 31
+
+||| Signals are equal when their numbers are. Every signal has its own number.
+public export
+Eq Signal where
+  a == b = signalToInt a == signalToInt b
 
 ||| Signals that cannot be caught or ignored
 public export
@@ -329,25 +327,82 @@ childSignals = [SIGCHLD]
 -- Proofs
 --------------------------------------------------------------------------------
 
+||| Every signal equals itself.
+public export
+signalEqReflexive : (sig : Signal) -> (sig == sig) = True
+signalEqReflexive SIGHUP = Refl
+signalEqReflexive SIGINT = Refl
+signalEqReflexive SIGQUIT = Refl
+signalEqReflexive SIGILL = Refl
+signalEqReflexive SIGTRAP = Refl
+signalEqReflexive SIGABRT = Refl
+signalEqReflexive SIGBUS = Refl
+signalEqReflexive SIGFPE = Refl
+signalEqReflexive SIGKILL = Refl
+signalEqReflexive SIGUSR1 = Refl
+signalEqReflexive SIGSEGV = Refl
+signalEqReflexive SIGUSR2 = Refl
+signalEqReflexive SIGPIPE = Refl
+signalEqReflexive SIGALRM = Refl
+signalEqReflexive SIGTERM = Refl
+signalEqReflexive SIGCHLD = Refl
+signalEqReflexive SIGCONT = Refl
+signalEqReflexive SIGSTOP = Refl
+signalEqReflexive SIGTSTP = Refl
+signalEqReflexive SIGTTIN = Refl
+signalEqReflexive SIGTTOU = Refl
+signalEqReflexive SIGURG = Refl
+signalEqReflexive SIGXCPU = Refl
+signalEqReflexive SIGXFSZ = Refl
+signalEqReflexive SIGVTALRM = Refl
+signalEqReflexive SIGPROF = Refl
+signalEqReflexive SIGWINCH = Refl
+signalEqReflexive SIGIO = Refl
+signalEqReflexive SIGSYS = Refl
+
 ||| Proof: Uncatchable signals cannot be caught
 public export
 uncatchableNotCatchable : (sig : Signal) ->
                           sig `elem` Proven.SafeSignal.uncatchableSignals = True ->
                           canCatch sig = False
--- Implementation: sig `elem` uncatchableSignals => not (sig `elem` uncatchableSignals) = False
+uncatchableNotCatchable sig isUncatchable = cong not isUncatchable
+
+||| SIGKILL and SIGSTOP by name, so that the proof above cannot hold only
+||| because nothing counts as uncatchable.
+public export
+killNotCatchable : canCatch SIGKILL = False
+killNotCatchable = Refl
+
+public export
+stopNotCatchable : canCatch SIGSTOP = False
+stopNotCatchable = Refl
+
+||| Once an "or" fold is True it stays True.
+orFoldTrue : (p : a -> Bool) -> (xs : List a) ->
+             foldl (\acc, x => acc || p x) True xs = True
+orFoldTrue p [] = Refl
+orFoldTrue p (x :: xs) = orFoldTrue p xs
+
+||| A signal is in any list that starts with it.
+signalHeadElem : (sig : Signal) -> (rest : List Signal) ->
+                 (sig `elem` (sig :: rest)) = True
+signalHeadElem sig rest = rewrite signalEqReflexive sig in orFoldTrue (sig ==) rest
 
 ||| Proof: Signal mask operations are idempotent
 public export
 maskIdempotent : (sig : Signal) -> (mask : SignalMask) ->
                  addToMask sig (addToMask sig mask) = addToMask sig mask
--- Implementation: second add is no-op if sig already in mask
+maskIdempotent sig (MkMask blocked) with (sig `elem` blocked) proof inMask
+  _ | True = rewrite inMask in Refl
+  _ | False = rewrite signalHeadElem sig blocked in Refl
 
-||| Proof: Restoring mask twice has same effect as once
+||| Proof: Restoring mask twice has same effect as once. While `setSignalMask`
+||| is a stub that always succeeds, this says nothing about a real sigprocmask.
 public export
 restoreIdempotent : (mask : SignalMask) ->
                     (restoreSignals mask >> restoreSignals mask) =
                     restoreSignals mask
--- Implementation: second restore overwrites with same mask
+restoreIdempotent mask = Refl
 
 --------------------------------------------------------------------------------
 -- Utilities

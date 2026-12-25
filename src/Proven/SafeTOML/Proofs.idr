@@ -15,6 +15,7 @@ import Data.List
 import Data.String
 
 %default total
+%unbound_implicits off
 
 --------------------------------------------------------------------------------
 -- Security Predicates
@@ -52,13 +53,13 @@ data HomogeneousArray : TOMLValue -> Type where
 ||| Predicate: Value is scalar (no nested structure)
 public export
 data IsScalar : TOMLValue -> Type where
-  StringScalar : IsScalar (TString s)
-  IntScalar : IsScalar (TInt i)
-  FloatScalar : IsScalar (TFloat f)
-  BoolScalar : IsScalar (TBool b)
-  DateTimeScalar : IsScalar (TDateTime dt)
-  DateScalar : IsScalar (TDate d)
-  TimeScalar : IsScalar (TTime t)
+  StringScalar : {0 s : _} -> IsScalar (TString s)
+  IntScalar : {0 i : _} -> IsScalar (TInt i)
+  FloatScalar : {0 f : _} -> IsScalar (TFloat f)
+  BoolScalar : {0 b : _} -> IsScalar (TBool b)
+  DateTimeScalar : {0 dt : _} -> IsScalar (TDateTime dt)
+  DateScalar : {0 d : _} -> IsScalar (TDate d)
+  TimeScalar : {0 t : _} -> IsScalar (TTime t)
 
 ||| Predicate: Key is valid
 public export
@@ -165,27 +166,17 @@ scalarNotNested _ _ = ()
 -- Key Validation Proofs
 --------------------------------------------------------------------------------
 
-||| OWED: if `isValidBareKey key = True`, then every character of
-||| `unpack key` satisfies `isValidBareKeyChar`. The definition is
-||| `isValidBareKey s = not (null (unpack s)) && all isValidBareKeyChar
-||| (unpack s)` (see `src/Proven/SafeTOML/Types.idr` L461-L463), so
-||| from `(&&) = True` we have `all isValidBareKeyChar (unpack key)
-||| = True` directly by the second `&&` projection.
-|||
-||| Held back by Idris2 0.8.0 not reducing `unpack` over an abstract
-||| `String` at the type level — `unpack` is an FFI-bound `String`
-||| primitive, so the `unpack key` on both sides of the implication
-||| is opaque and the `&&`-elimination does not normalise by Refl
-||| alone (the elaborator cannot unify the two opaque `unpack key`
-||| occurrences without a reducible head). Same blocker family as
-||| `SafeHtml.escapePreservesNoLT` and SafeChecksum's Luhn/ISBN OWED
-||| set (opaque String FFI). Discharge once a `Data.String` reflective
-||| tactic for `unpack` is available, or by introducing a generic
-||| `andTrueSplit : (x && y = True) -> (x = True, y = True)` and
-||| applying it under the opaque `unpack key`.
-0 bareKeyCharsValid : (key : String) ->
-                      isValidBareKey key = True ->
-                      all isValidBareKeyChar (unpack key) = True
+||| If both tests hold, the second one does.
+bothGivesSecond : (a, b : Bool) -> (a && b) = True -> b = True
+bothGivesSecond True _ holds = holds
+bothGivesSecond False _ Refl impossible
+
+||| If `isValidBareKey key = True`, every character of the key is valid.
+bareKeyCharsValid : (key : String) ->
+                    isValidBareKey key = True ->
+                    all isValidBareKeyChar (unpack key) = True
+bareKeyCharsValid key =
+  bothGivesSecond (not (null (unpack key))) (all isValidBareKeyChar (unpack key))
 
 ||| Theorem: Empty keys are invalid
 export
