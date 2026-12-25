@@ -14,6 +14,11 @@ on:
       - 'scripts/test-totality-regressions.sh'
       - 'scripts/census-idris-proof-claims.sh'
       - 'scripts/test-idris-proof-census.sh'
+      - 'scripts/idris-bodiless.awk'
+      - 'scripts/check-idris-bodiless.sh'
+      - 'scripts/crosscheck-idris-bodiless.sh'
+      - 'scripts/test-idris-bodiless-gate.sh'
+      - 'verification/bodiless-ledger.tsv'
       - 'proven.ipkg'
       - 'tests.ipkg'
       - 'scripts/test-critical-remediation.sh'
@@ -27,6 +32,11 @@ on:
       - 'scripts/test-totality-regressions.sh'
       - 'scripts/census-idris-proof-claims.sh'
       - 'scripts/test-idris-proof-census.sh'
+      - 'scripts/idris-bodiless.awk'
+      - 'scripts/check-idris-bodiless.sh'
+      - 'scripts/crosscheck-idris-bodiless.sh'
+      - 'scripts/test-idris-bodiless-gate.sh'
+      - 'verification/bodiless-ledger.tsv'
       - 'proven.ipkg'
       - 'tests.ipkg'
       - 'scripts/test-critical-remediation.sh'
@@ -43,9 +53,10 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    # Idris2 bootstrap (cold cache) is ~10 min, build+typecheck ~12 min.
-    # 45-minute budget gives cold-cache + slow apt mirror headroom.
-    timeout-minutes: 45
+    # Idris2 bootstrap (cold cache) is ~10 min, build+typecheck ~12 min,
+    # bodiless cross-check ~10 min. 60-minute budget gives cold-cache + slow
+    # apt mirror headroom.
+    timeout-minutes: 60
     strategy:
       matrix:
         idris2-version: ['0.8.0']
@@ -133,6 +144,19 @@ jobs:
                    Proven/SafeDateTime.idr Proven/SafeNetwork.idr; do
             idris2 -p contrib -p network --check "$m"
           done
+      - name: Ask Idris2 whether the bodiless detector is right
+        # Loads each module proven.ipkg lists in the REPL and runs :printdef or
+        # :di on every signature scripts/idris-bodiless.awk found; fails if
+        # Idris2 and the detector disagree. Last in the job because REPL loads
+        # can rewrite TTC files under build/.
+        if: ${{ !cancelled() }}
+        run: bash scripts/crosscheck-idris-bodiless.sh proven.ipkg build/bodiless-crosscheck
+      - name: Preserve bodiless cross-check transcripts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: bodiless-crosscheck
+          path: build/bodiless-crosscheck/
   # Fast, targeted gate over every Proofs.idr companion module.
   #
   # Rationale (issue #145): the swapped-arg `appendLengthInc` break (#127)
@@ -177,6 +201,15 @@ jobs:
           make install
       - name: Add Idris 2 to PATH
         run: echo "$HOME/.idris2/bin" >> $GITHUB_PATH
+      - name: Gate bodiless declarations against the owed ledger
+        # Idris2 0.8.0 reports a signature with no definition as total, so each
+        # one is in effect a postulate. Fails on one missing from
+        # verification/bodiless-ledger.tsv and on a stale row (the list only
+        # shrinks). The controls plant a lemma and a stale row and must fail.
+        run: |
+          set -euo pipefail
+          bash scripts/test-idris-bodiless-gate.sh
+          bash scripts/check-idris-bodiless.sh src verification/bodiless-ledger.tsv
       - name: Set up Julia for SQLite receiver tests
         uses: julia-actions/setup-julia@4c0cb0fce8556fdb04a90347310e5db8b1f98fb9 # v2
         with:
