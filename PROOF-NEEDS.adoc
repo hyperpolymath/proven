@@ -336,6 +336,10 @@ compile.
 |SafeShell |2 |the same. Repaired in hyperpolymath/proven#256
 |===
 
+The other eight were repaired in hyperpolymath/proven#260, which added them to
+`+proven.ipkg+`; the package build and the proof check read them from
+2026-12-25.
+
 *How it was checked.* Idris2 0.8.0, on main at `+57afe21c+`, one file at a time
 from `+src+`: `+idris2 -p contrib -p network -p linear --check
 Proven/<Module>/Proofs.idr+`. A file fails if the exit code is not 0 or an
