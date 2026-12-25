@@ -13,11 +13,7 @@
 |||    path-traversal) provably reject;
 |||  * canonical real-world attack vectors provably fail validation;
 |||  * a `CommandName` value provably carries a valid name.
-||| The sole residual (validity over an *arbitrary* `String` through the
-||| C `unpack`/`strM` primitives) is an explicit, named, documented
-||| bridge axiom — not a `believe_me`/`idris_crash` hidden in a proof
-||| position (same minimal-trusted-base pattern as stapeln StringLemmas
-||| / boj-server SafetyLemmas).
+||| Validity over an arbitrary `String` is proved too: `validNameCharsBridge`.
 module Proven.SafeCommand.Proofs
 
 import Proven.SafeCommand
@@ -25,6 +21,7 @@ import Data.List
 import Data.String
 
 %default total
+%unbound_implicits off
 
 --------------------------------------------------------------------------------
 -- Bool helper
@@ -143,19 +140,19 @@ redirectInjectionRejected : isValidCommandName "ls > /etc/passwd" = False
 redirectInjectionRejected = Refl
 
 --------------------------------------------------------------------------------
--- Documented residual bridge (the only trusted axiom — explicit, named)
+-- Every character of a valid name
 --------------------------------------------------------------------------------
 
-||| BRIDGE OBLIGATION (an explicit, named axiom — NOT a proof escape).
-||| For an arbitrary `String`, that `isValidCommandName` accepting it
-||| implies every character is non-forbidden requires reasoning through
-||| the C `unpack`/`strM` primitives, which have no type-level reduction
-||| rules in Idris2 0.8 (identical to stapeln `StringLemmas` / boj-server
-||| `SafetyLemmas`). All decidable character-level and concrete-vector
-||| guarantees above are fully proven; this is the sole residual,
-||| erased, named, and justified rather than hidden. Discharging it
-||| needs an `unpack`/`all` bridge lemma (tracked in PROOF-NEEDS.md).
+||| If both tests hold, the second one does.
+bothGivesSecond : (a, b : Bool) -> (a && b) = True -> b = True
+bothGivesSecond True _ holds = holds
+bothGivesSecond False _ Refl impossible
+
+||| If `isValidCommandName` accepts a name, none of its characters is forbidden.
+||| This was an unproved bridge until 2026-12-24.
 public export
-0 validNameCharsBridge : (s : String)
-                      -> isValidCommandName s = True
-                      -> all isValidCommandChar (unpack s) = True
+validNameCharsBridge : (s : String)
+                    -> isValidCommandName s = True
+                    -> all isValidCommandChar (unpack s) = True
+validNameCharsBridge s =
+  bothGivesSecond (startsAsName s) (all isValidCommandChar (unpack s))

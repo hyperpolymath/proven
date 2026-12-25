@@ -294,8 +294,8 @@ serializeType ty = "Type"  -- Placeholder
 
 ||| Serialize a proof term
 export
-serializeProof : {ty : Type} -> (proof : ty) -> String
-serializeProof proof = "proof"  -- Placeholder
+serializeProof : {ty : Type} -> (prf : ty) -> String
+serializeProof prf = "proof"  -- Placeholder
 
 -- ============================================================================
 -- High-Level API for bulletproof-core
@@ -307,14 +307,14 @@ serializeProof proof = "proof"  -- Placeholder
 ||| @ prover Which prover to use (default: Idris2 for self-checking)
 ||| @ name Name of the theorem/lemma
 ||| @ statement The type/statement being proved
-||| @ proof The proof term
+||| @ prf The proof term
 export
 verifyProven : (prover : ProverKind)
                  -> (name : String)
                  -> (statement : String)
-                 -> (proof : String)
+                 -> (prf : String)
                  -> IO VerificationResult
-verifyProven prover name statement proof = do
+verifyProven prover name statement prf = do
   let obligation = MkProofObligation
         { name = name
         , statement = statement
@@ -387,14 +387,14 @@ autoProve handle state (S k) = do
 -- Documentation
 -- ============================================================================
 
-||| Example usage:
-|||
-||| ```idris
-||| main : IO ()
-||| main = do
-|||   result <- withEchidna $ do
-|||     verifyProven Idris2 "addCommutes" "(n m : Nat) -> n + m = m + n" "proof"
-|||   case result of
-|||     Left err => putStrLn "ECHIDNA error"
-|||     Right vr => putStrLn $ if vr.valid then "Verified!" else vr.message
-||| ```
+-- Example usage:
+--
+-- ```idris
+-- main : IO ()
+-- main = do
+--   result <- withEchidna $ do
+--     verifyProven Idris2 "addCommutes" "(n m : Nat) -> n + m = m + n" "proof"
+--   case result of
+--     Left err => putStrLn "ECHIDNA error"
+--     Right vr => putStrLn $ if vr.valid then "Verified!" else vr.message
+-- ```

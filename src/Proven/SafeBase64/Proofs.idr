@@ -18,6 +18,7 @@ import Data.List1
 import Data.String
 
 %default total
+%unbound_implicits off
 
 --------------------------------------------------------------------------------
 -- Encoding Predicates
@@ -65,38 +66,13 @@ data RoundtripSuccess : Base64Variant -> List Bits8 -> Type where
 -- Character Validity Proofs
 --------------------------------------------------------------------------------
 
-||| OWED: every character in the standard Base64 alphabet
-||| (`"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"`)
-||| satisfies `isValidBase64Char Standard`. The two predicates agree by
-||| construction — `isValidBase64Char Standard c = isStandardBase64Char
-||| c && c /= '='` and the alphabet contains none of `'='` — but the
-||| equivalence is between `elem c (unpack standardAlphabet)` (an
-||| `O(n)` list scan over an `unpack` of a String literal) and a
-||| character-class check.
-|||
-||| Held back by Idris2 0.8.0 not reducing `unpack` over an abstract
-||| or even literal `String` at the type level — `unpack` is an
-||| FFI-bound `String` primitive, so the `elem` hypothesis does not
-||| normalise by Refl alone. Same blocker family as
-||| `SafeChecksum.luhnValidatesKnownGood` and
-||| `SafeHtml.escapePreservesNoLT`. Discharge once a `Data.String`
-||| reflective tactic for `unpack` is available, or by hand-rolling a
-||| 64-arm exhaustive case-split over the alphabet (one `Refl` per
-||| character).
-0 standardAlphabetValid : (c : Char) -> c `elem` unpack standardAlphabet = True ->
-                          isValidBase64Char Standard c = True
+||| Every character in the standard Base64 alphabet is valid for `Standard`.
+standardAlphabetValid : all (isValidBase64Char Standard) (unpack standardAlphabet) = True
+standardAlphabetValid = Refl
 
-||| OWED: every character in the URL-safe Base64 alphabet
-||| (`"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"`)
-||| satisfies `isValidBase64Char URLSafe`. Same shape as
-||| `standardAlphabetValid` with `+/` swapped for `-_`.
-|||
-||| Held back by Idris2 0.8.0 not reducing `unpack` over an abstract
-||| `String` at the type level — same FFI-primitive blocker as
-||| `standardAlphabetValid` above. Discharge by the same mechanism
-||| (`Data.String` reflective tactic or 64-arm exhaustive case-split).
-0 urlSafeAlphabetValid : (c : Char) -> c `elem` unpack urlSafeAlphabet = True ->
-                         isValidBase64Char URLSafe c = True
+||| Every character in the URL-safe Base64 alphabet is valid for `URLSafe`.
+urlSafeAlphabetValid : all (isValidBase64Char URLSafe) (unpack urlSafeAlphabet) = True
+urlSafeAlphabetValid = Refl
 
 ||| OWED: the encoder `encodeBytesToString variant bytes` emits only
 ||| characters from the variant's alphabet plus padding (`'='`) plus,
@@ -357,7 +333,7 @@ paddedLengthCorrect n = Refl
                         isOk (decode variant input) = False
 
 ||| Index into a list safely
-index' : Nat -> List a -> Maybe a
+index' : {0 a : Type} -> Nat -> List a -> Maybe a
 index' _ [] = Nothing
 index' Z (x :: _) = Just x
 index' (S k) (_ :: xs) = index' k xs
