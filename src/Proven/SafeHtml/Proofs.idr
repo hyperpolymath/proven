@@ -13,6 +13,7 @@ import Data.String
 import Data.Nat
 
 %default total
+%unbound_implicits off
 
 ||| A string that has been HTML-escaped
 public export
@@ -27,34 +28,40 @@ data SanitizedHtml : Type where
 ||| Proof that escaped HTML does not contain raw '<'
 public export
 data NoRawLT : String -> Type where
-  MkNoRawLT : not (elem '<' (unpack s)) = True -> NoRawLT s
+  MkNoRawLT : {0 s : String} ->
+    not (elem '<' (unpack s)) = True -> NoRawLT s
 
 ||| Proof that escaped HTML does not contain raw '>'
 public export
 data NoRawGT : String -> Type where
-  MkNoRawGT : not (elem '>' (unpack s)) = True -> NoRawGT s
+  MkNoRawGT : {0 s : String} ->
+    not (elem '>' (unpack s)) = True -> NoRawGT s
 
 ||| Proof that escaped HTML does not contain raw '&' (unescaped)
 public export
 data NoRawAmpersand : String -> Type where
-  MkNoRawAmpersand : not (isInfixOf "&" s && not (isInfixOf "&amp;" s || isInfixOf "&lt;" s || isInfixOf "&gt;" s || isInfixOf "&quot;" s || isInfixOf "&#" s)) = True -> NoRawAmpersand s
+  MkNoRawAmpersand : {0 s : String} ->
+    not (isInfixOf "&" s && not (isInfixOf "&amp;" s || isInfixOf "&lt;" s || isInfixOf "&gt;" s || isInfixOf "&quot;" s || isInfixOf "&#" s)) = True -> NoRawAmpersand s
 
 ||| Proof that content contains no script tags
 public export
 data NoScriptTags : String -> Type where
-  MkNoScriptTags : not (isInfixOf "<script" (toLower s)) = True -> NoScriptTags s
+  MkNoScriptTags : {0 s : String} ->
+    not (isInfixOf "<script" (toLower s)) = True -> NoScriptTags s
 
 ||| Proof that a URL has a safe scheme (no javascript:, data:, vbscript:)
 public export
 data SafeScheme : String -> Type where
-  MkSafeScheme : not (isPrefixOf "javascript:" (toLower s) ||
+  MkSafeScheme : {0 s : String} ->
+    not (isPrefixOf "javascript:" (toLower s) ||
                       isPrefixOf "vbscript:" (toLower s) ||
                       isPrefixOf "data:" (toLower s)) = True -> SafeScheme s
 
 ||| Combined XSS-safety proof
 public export
 data XSSSafe : String -> Type where
-  MkXSSSafe : NoRawLT s -> NoRawGT s -> NoScriptTags s -> XSSSafe s
+  MkXSSSafe : {0 s : String} ->
+    NoRawLT s -> NoRawGT s -> NoScriptTags s -> XSSSafe s
 
 ||| Helper: escape a single HTML character
 public export
@@ -73,6 +80,9 @@ escapeChar c = singleton c
 ||| character (`singleton c` for `c /= '<'`) or from the literal
 ||| `"&lt;"` (no raw `<`).
 |||
+||| This is about the `escapeChar` in this file. It is a copy, not the function
+||| that `Proven.SafeHtml` uses.
+|||
 ||| Held back by Idris2 0.8.0 not reducing `unpack` / `pack` /
 ||| `concat` / `map` over abstract `String` at the type level — these
 ||| are FFI-bound String primitives, so `elem '<' (unpack escaped)`
@@ -89,7 +99,8 @@ public export
 ||| If a string has no dangerous characters, escaping is a no-op
 public export
 data EscapeIdempotent : String -> Type where
-  MkEscapeIdempotent : NoRawLT s -> NoRawGT s -> NoRawAmpersand s ->
+  MkEscapeIdempotent : {0 s : String} ->
+    NoRawLT s -> NoRawGT s -> NoRawAmpersand s ->
                        EscapeIdempotent s
 
 ||| OWED: for every `input`, the corresponding sanitised `output`
@@ -113,7 +124,8 @@ public export
 ||| Proof that attribute escaping prevents quote breakout
 public export
 data SafeAttribute : String -> Type where
-  MkSafeAttribute : not (elem '"' (unpack s)) = True ->
+  MkSafeAttribute : {0 s : String} ->
+    not (elem '"' (unpack s)) = True ->
                     not (elem '\'' (unpack s)) = True ->
                     SafeAttribute s
 
@@ -133,6 +145,7 @@ data WellFormedHtml : Type where
 ||| Proof that self-closing tags have no children
 public export
 data SelfClosing : String -> Type where
-  MkSelfClosing : elem tag ["br", "hr", "img", "input", "meta", "link",
+  MkSelfClosing : {0 tag : String} ->
+    elem tag ["br", "hr", "img", "input", "meta", "link",
                              "area", "base", "col", "embed", "source",
                              "track", "wbr"] = True -> SelfClosing tag

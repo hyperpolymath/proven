@@ -75,27 +75,43 @@ ShellResult = Result ShellError
 -- Quote Handling
 --------------------------------------------------------------------------------
 
+||| Is this the single quote?
+public export
+isSingleQuote : Char -> Bool
+isSingleQuote c = c == '\''
+
+||| The body and closing quote of an escaped string. A quote inside it becomes
+||| four characters: close, backslash, quote, open.
+public export
+escapeQuoted : List Char -> List Char
+escapeQuoted [] = ['\'']
+escapeQuoted (c :: cs) =
+  if isSingleQuote c
+    then '\'' :: '\\' :: c :: '\'' :: escapeQuoted cs
+    else c :: escapeQuoted cs
+
+||| Escape a list of characters as one single-quoted shell word.
+||| `escapedReadsBack` in `Proven.SafeShell.Proofs` proves that a shell reads
+||| the result back as exactly these characters.
+public export
+escapeChars : List Char -> List Char
+escapeChars cs = '\'' :: escapeQuoted cs
+
 ||| Escape string for safe use in shell (single-quote style)
+||| Single-quote escaping: 'text'\''more text'. Handles any content safely.
 public export
 escapeForShell : String -> ShellResult String
-escapeForShell s =
-  -- Single-quote escaping: 'text'\''more text'
-  -- Handles any content safely
-  let escaped = concatMap escapeSingleQuote (unpack s)
-  in Ok ("'" ++ escaped ++ "'")
-  where
-    escapeSingleQuote : Char -> String
-    escapeSingleQuote '\'' = "'\\''"
-    escapeSingleQuote c = singleton c
+escapeForShell s = Ok (pack (escapeChars (unpack s)))
+
+||| Is this character special to the shell when it is not quoted?
+public export
+isMetachar : Char -> Bool
+isMetachar c = c `elem` ['$', '`', '\\', '"', '\'', '|', '&', ';', '<', '>', '(', ')', '{', '}', '[', ']', '*', '?', '~', ' ', '\t', '\n']
 
 ||| Validate that string isInfixOf no shell metacharacters
 public export
 containsMetachars : String -> Bool
-containsMetachars s =
-  any isMetachar (unpack s)
-  where
-    isMetachar : Char -> Bool
-    isMetachar c = c `elem` ['$', '`', '\\', '"', '\'', '|', '&', ';', '<', '>', '(', ')', '{', '}', '[', ']', '*', '?', '~', ' ', '\t', '\n']
+containsMetachars s = any isMetachar (unpack s)
 
 ||| Safely quote a string based on its content
 public export
@@ -190,12 +206,8 @@ joinCommand prog args =
 -- Proofs
 --------------------------------------------------------------------------------
 
-||| Proof: Escaped strings contain no unquoted metacharacters
-public export
-escapedHasNoUnquotedMeta : (s : String) -> (escaped : String) ->
-                           escapeForShell s = Ok escaped ->
-                           (containsMetachars escaped = False)
--- Implementation deferred (requires more complex proof infrastructure)
+-- Escaped strings contain no unquoted metacharacters: see `escapedReadsBack`
+-- and `escapedReadsBackString` in `Proven.SafeShell.Proofs`.
 
 -- ||| Proof: Valid variable names match regex [a-zA-Z_][a-zA-Z0-9_]*
 -- public export

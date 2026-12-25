@@ -24,6 +24,7 @@ import Data.List1
 import Data.Maybe
 
 %default total
+%unbound_implicits off
 
 --------------------------------------------------------------------------------
 -- Parsing Properties
@@ -64,21 +65,10 @@ parseDeterministic s = Refl
 -- Validation Properties
 --------------------------------------------------------------------------------
 
-||| OWED: `validResult.isValid = True`. Operationally immediate —
-||| `validResult = MkValidationResult True []` (Validation.idr L62) — but
-||| Idris2 0.8.0 does not reduce the projection of a top-level constant
-||| (`validResult.isValid`) by `Refl`, even with `ValidationResult` and
-||| `validResult` both `public export`. Verified: the same
-||| `Can't solve constraint between: True and validResult.isValid` arises
-||| in a minimal cross-module repro. Same top-level-constant-opacity
-||| blocker as `SafePassword.chainedBuildersCompose` and
-||| `SafeCSV.defaultDelimiterIsComma`. Discharge once Idris2 reduces
-||| top-level constant projections, or `validResult` is inlined at the use
-||| site so the constructor is exposed. (The prior "DISCHARGED … by direct
-||| record-projection reduction" comment was incorrect — it did not
-||| type-check under Idris2 0.8.0.)
+||| The result that all validation starts from is valid.
 public export
-0 validResultIsValid : validResult.isValid = True
+validResultIsValid : validResult.isValid = True
+validResultIsValid = Refl
 
 ||| Adding an `Error`-severity issue makes ANY result invalid.
 |||
@@ -313,22 +303,13 @@ public export
 0 freeEmailExhaustive : (domain : String) ->
                         Either (isFreeEmail domain = True) (isFreeEmail domain = False)
 
-||| OWED: `checkCommonTypos "gmial.com"` returns the
-||| canonical W010 warning suggesting `"gmail.com"`. By the
-||| `checkCommonTypos` definition (Validation.idr L150-166) the
-||| first entry of the `checks` list is `("gmial.com", "gmail.com")`
-||| and `find` returns it because `toLower "gmial.com" == "gmial.com"`,
-||| so the result is `addIssue (W010 "...gmail.com?") validResult`.
-||| Held back by Idris2 0.8.0's String FFI opacity on `toLower` and
-||| String-equality `(==)` — neither reduces a literal-vs-literal
-||| comparison to `True` by Refl at the type level. Same family as
-||| `normalizeIdempotent` and `parseNoAtFails`. Discharge once the
-||| String FFI is reflectively modelled, or by refactoring
-||| `checkCommonTypos` to operate on `List Char`.
-0 typoCheckFindsKnown : checkCommonTypos "gmial.com" = addIssue
-                        (MkValidationIssue Warning "W010"
-                          "Possible typo - did you mean gmail.com?")
-                        validResult
+||| `checkCommonTypos "gmial.com"` gives the W010 warning that suggests
+||| "gmail.com".
+typoCheckFindsKnown : checkCommonTypos "gmial.com" = addIssue
+                      (MkValidationIssue Warning "W010"
+                        "Possible typo - did you mean gmail.com?")
+                      validResult
+typoCheckFindsKnown = Refl
 
 --------------------------------------------------------------------------------
 -- RFC Compliance Properties

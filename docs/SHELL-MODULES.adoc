@@ -168,14 +168,24 @@ extern "C" {
 
 === Proofs Deferred
 
-Each module has proof stubs that need implementation: - *SafeShell*:
-Escaped strings contain no unquoted metacharacters - *SafePipe*: FIFO
-paths contain no traversal, pipe ends are distinct - *SafeProcess*:
-Spawned PIDs are positive, reaped processes not zombies - *SafeSignal*:
-SIGKILL/SIGSTOP cannot be caught, mask operations idempotent -
-*SafeTerminal*: Valid FDs are non-negative, setpgrp operations safe
+These modules still have proof stubs that need implementation:
+
+* *SafePipe*: FIFO paths contain no traversal, pipe ends are distinct
+* *SafeProcess*: Spawned PIDs are positive, reaped processes not zombies
+* *SafeTerminal*: Valid FDs are non-negative, setpgrp operations safe
 
 These proofs will be implemented as the Idris2 code matures.
+
+=== Proofs Done
+
+* *SafeShell*: a shell reads the output of `+escapeForShell+` back as one word
+that equals the input (`+escapedReadsBack+` in `+Proven.SafeShell.Proofs+`).
+The proof is about a model of how a POSIX shell reads quotes, and about lists of
+characters. The String version needs one fact from the caller, because Idris2
+cannot see through its own String primitives.
+* *SafeSignal*: SIGKILL and SIGSTOP cannot be caught, and adding a signal to a
+mask twice is the same as adding it once. Restoring a mask twice is also proved,
+but `+setSignalMask+` is a stub, so that says nothing about the real system call.
 
 '''''
 

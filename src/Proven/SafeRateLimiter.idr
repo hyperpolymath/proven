@@ -96,6 +96,7 @@ newSlidingWindow : (maxRequests : Nat) -> (windowSize : Nat) -> SlidingWindow
 newSlidingWindow maxReq winSize = MkSlidingWindow maxReq winSize []
 
 ||| Remove expired requests from the window
+public export
 pruneWindow : (currentTime : Nat) -> SlidingWindow -> SlidingWindow
 pruneWindow now window =
   let cutoff = minus now window.windowSize

@@ -17,6 +17,7 @@ on:
       - 'proven.ipkg'
       - 'tests.ipkg'
       - 'scripts/test-critical-remediation.sh'
+      - 'scripts/check-src-coverage.sh'
       - '.github/workflows/idris2-ci.yml'
   pull_request:
     branches: [main]
@@ -29,6 +30,7 @@ on:
       - 'proven.ipkg'
       - 'tests.ipkg'
       - 'scripts/test-critical-remediation.sh'
+      - 'scripts/check-src-coverage.sh'
       - '.github/workflows/idris2-ci.yml'
   workflow_dispatch:
 # Cancel superseded runs on the same ref. Idris2 bootstrap + build is
@@ -184,10 +186,8 @@ jobs:
         run: bash scripts/test-critical-remediation.sh
       - name: Type check the proof modules in proven.ipkg
         # Scope: every `*.Proofs` module LISTED IN proven.ipkg — i.e. the proof
-        # modules the package actually builds. (64 of the 93 Proofs.idr files on
-        # disk are intentionally absent from the package: env-blocked on retired
-        # stdlib like Data.Nat.Division, or work-in-progress. Gating on those
-        # would be stricter than `build` itself.)
+        # modules the package actually builds. src/NOT-BUILT lists the others,
+        # and the step after this one checks that list.
         #
         # Run from the package source root (proven.ipkg `sourcedir = src`) with
         # module-relative paths. Idris2 matches a module's dotted namespace
@@ -218,6 +218,11 @@ jobs:
           done < /tmp/proof_modules.txt
           echo "Checked $checked proof module(s); fail=$fail"
           exit "$fail"
+      - name: Every file under src is built, or listed as not built
+        if: ${{ !cancelled() }}
+        run: |
+          bash scripts/check-src-coverage.sh --self-test
+          bash scripts/check-src-coverage.sh
   docs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
