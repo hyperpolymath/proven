@@ -383,6 +383,82 @@ modules = Proven
         , Proven.ECHIDNA.Kernel
         , Proven.ECHIDNA.Validator
         , Proven.ECHIDNA.Soundness
+        -- Did not compile until 2026-12-24
+        , Proven.FFI.Buffer
+        , Proven.FFI.Echidna
+        , Proven.FFI.LRU
+        , Proven.FFI.Resource
+        , Proven.Callbacks
+        -- Compiled, but nothing built these until 2026-12-24 (see src/NOT-BUILT)
+        , Proven.FFI.Callbacks
+        , Proven.SafeAngle
+        , Proven.SafeAngle.Proofs
+        , Proven.SafeArchive.Proofs
+        , Proven.SafeAttestation.Proofs
+        , Proven.SafeBibTeX.Proofs
+        , Proven.SafeBitset.Proofs
+        , Proven.SafeBloom.Proofs
+        , Proven.SafeCBOR.Proofs
+        , Proven.SafeCalculator.Proofs
+        , Proven.SafeCert.Proofs
+        , Proven.SafeChecksum.Proofs
+        , Proven.SafeCircuitBreaker.Proofs
+        , Proven.SafeColor.Proofs
+        , Proven.SafeComplex.Proofs
+        , Proven.SafeConsensus.Proofs
+        , Proven.SafeCron.Proofs
+        , Proven.SafeCryptoAccel.Proofs
+        , Proven.SafeCurrency.Proofs
+        , Proven.SafeCycleDetect.Proofs
+        , Proven.SafeDNS.Proofs
+        , Proven.SafeDSP.Proofs
+        , Proven.SafeDecimal.Proofs
+        , Proven.SafeDocker.Proofs
+        , Proven.SafeFPGA.Proofs
+        , Proven.SafeFiniteField.Proofs
+        , Proven.SafeFloat.Proofs
+        , Proven.SafeGPU.Proofs
+        , Proven.SafeGeo.Proofs
+        , Proven.SafeGit.Proofs
+        , Proven.SafeGraph.Proofs
+        , Proven.SafeHKDF.Proofs
+        , Proven.SafeHTTP.Proofs
+        , Proven.SafeHeap.Proofs
+        , Proven.SafeHex.Proofs
+        , Proven.SafeHomoglyph.Proofs
+        , Proven.SafeI18n.Proofs
+        , Proven.SafeISA.Proofs
+        , Proven.SafeInput.Proofs
+        , Proven.SafeInterval.Proofs
+        , Proven.SafeJWK.Proofs
+        , Proven.SafeLRU.Proofs
+        , Proven.SafeLog.Proofs
+        , Proven.SafeMCP.Proofs
+        , Proven.SafeML.Proofs
+        , Proven.SafeMarkdown.Proofs
+        , Proven.SafeMatrix.Proofs
+        , Proven.SafeMediaType.Proofs
+        , Proven.SafeMonotonic.Proofs
+        , Proven.SafeNPU.Proofs
+        , Proven.SafePromptInjection.Proofs
+        , Proven.SafeRecord
+        , Proven.SafeRecord.Proofs
+        , Proven.SafeRecord.Types
+        , Proven.SafeRedirect.Proofs
+        , Proven.SafeSSH.Proofs
+        , Proven.SafeSSRF.Proofs
+        , Proven.SafeSemVer.Proofs
+        , Proven.SafeHSTS.Proofs
+        , Proven.SafeRBAC.Proofs
+        , Proven.SafeRateLimiter.Proofs
+        , Proven.SafeCapability.Proofs
+        , Proven.SafeCSP.Proofs
+        , Proven.SafeOTP.Proofs
+        , Proven.SafeCSRF.Proofs
+        , Proven.SafeSRI.Proofs
+        , Proven.SafeBuffer.Proofs
+        , SafeHistory
+        , SafeState
 
 depends = base >= 0.6.0
         , contrib

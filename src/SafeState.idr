@@ -190,7 +190,7 @@ transactionMachine = newMachine
 ||| Proof that reset always returns to initial state
 export
 resetReturnsToInitial : (m : StateMachine) -> getCurrentState (reset m) = m.initial
-resetReturnsToInitial m = Refl
+resetReturnsToInitial (MkStateMachine _ _ _ _) = Refl
 
 ||| Proof that new machine starts at initial state
 export
