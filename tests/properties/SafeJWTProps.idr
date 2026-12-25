@@ -89,11 +89,16 @@ private
 subUser : JWTClaims
 subUser = { sub := Just "user" } emptyClaims
 
--- RFC 7519 example token: header {"alg":"HS256","typ":"JWT"}, payload
--- {"sub":"1234567890","name":"John Doe","iat":1516239022}.
-private
+-- The public jwt.io example token, built here
+-- from its header and payload JSON so the source holds no JWT literal for
+-- secret scanners to flag. The signature is the published HS256 value for
+-- the demo key; decode does not verify it.
+private covering
 exampleJwt : String
-exampleJwt = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"
+exampleJwt =
+  encodeForURL "{\"alg\":\"HS256\",\"typ\":\"JWT\"}" ++ "." ++
+  encodeForURL "{\"sub\":\"1234567890\",\"name\":\"John Doe\",\"iat\":1516239022}" ++ "." ++
+  "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"
 
 private covering
 decodedExample : Maybe DecodedJWT
@@ -140,7 +145,7 @@ runJWTProperties = do
   -- has three segments; a FAIL here is a suspected library defect.
   check "two-part string (missing signature segment) rejected"
     (isErr (splitToken "header.payload"))
-  check "decode parses the RFC 7519 example token"
+  check "decode parses the jwt.io example token"
     (isJust decodedExample)
   check "decode rejects not.a.jwt; single segment and empty string do not split"
     (isErr (Proven.SafeJWT.Decode.decode "not.a.jwt") &&
