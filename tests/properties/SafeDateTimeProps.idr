@@ -101,6 +101,22 @@ renders : Maybe Date -> Maybe Time -> String -> Bool
 renders (Just d) (Just t) expected = show (makeDateTime d t) == expected
 renders _ _ _ = False
 
+private
+mkDT : Nat -> Nat -> Nat -> Nat -> Nat -> Nat -> Maybe DateTime
+mkDT y mo d h mi s = do
+  date <- makeDate y mo d
+  time <- makeTime h mi s
+  pure (makeDateTime date time)
+
+-- Day arithmetic through the epoch-day pair (there is no addDays).
+private
+plusDays : Integer -> Date -> Maybe Date
+plusDays n d = dateFromDays (daysSinceEpoch d + n)
+
+private
+cmpDT : Maybe DateTime -> Maybe DateTime -> Maybe Ordering
+cmpDT a b = compare <$> a <*> b
+
 ||| Test runner for datetime properties
 export
 runDateTimeProperties : IO ()
@@ -124,4 +140,26 @@ runDateTimeProperties = do
   check "duration unit conversions agree"
     (toSeconds (days 1) == 86400 && toSeconds (hours 2) == 7200 &&
      toMilliseconds (seconds 3) == 3000)
+  check "February 30 rejected: 2025-02-30"
+    (isNothing (makeDate 2025 2 30))
+  check "isLeapYear: 2024 and 2000 leap, 2025 and 1900 not"
+    (isLeapYear 2024 && isLeapYear 2000 && not (isLeapYear 2025) && not (isLeapYear 1900))
+  check "DateTime components read back: 2025-06-15T14:30:45"
+    (case mkDT 2025 6 15 14 30 45 of
+       Just x => x.date.year == 2025 && monthToNat x.date.month == 6 && x.date.day == 15 &&
+                 x.time.hour == 14 && x.time.minute == 30 && x.time.second == 45
+       Nothing => False)
+  check "parseTimezone: UTC and known IANA names parse, Invalid/Zone rejected"
+    (parseTimezone "UTC" == Just UTC &&
+     parseTimezone "America/New_York" == Just (Named "America/New_York") &&
+     parseTimezone "Europe/London" == Just (Named "Europe/London") &&
+     parseTimezone "Asia/Tokyo" == Just (Named "Asia/Tokyo") &&
+     isNothing (parseTimezone "Invalid/Zone"))
+  check "day arithmetic via epoch days: 2025-01-15 +10 = 2025-01-25, -5 = 2025-01-10"
+    ((makeDate 2025 1 15 >>= plusDays 10) == makeDate 2025 1 25 &&
+     (makeDate 2025 1 15 >>= plusDays (-5)) == makeDate 2025 1 10)
+  check "DateTime ordering: Jan < Jun, Jun > Jan, equal dates EQ"
+    (cmpDT (mkDT 2025 1 15 0 0 0) (mkDT 2025 6 15 0 0 0) == Just LT &&
+     cmpDT (mkDT 2025 6 15 0 0 0) (mkDT 2025 1 15 0 0 0) == Just GT &&
+     cmpDT (mkDT 2025 1 15 0 0 0) (mkDT 2025 1 15 0 0 0) == Just EQ)
   putStrLn ""

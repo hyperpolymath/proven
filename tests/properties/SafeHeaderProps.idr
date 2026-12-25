@@ -85,6 +85,15 @@ parsedValue line = case parseLine line of
   Ok h => Just h.value.value
   Err _ => Nothing
 
+private
+rendered : HeaderResult Header -> Maybe String
+rendered (Ok h) = Just (render h)
+rendered (Err _) = Nothing
+
+private
+addAll : List (String, String) -> HeaderResult Headers
+addAll = foldlM (\hs, nv => add hs (fst nv) (snd nv)) empty
+
 ||| Test runner for header properties
 export
 runHeaderProperties : IO ()
@@ -130,4 +139,41 @@ runHeaderProperties = do
   check "non-token visible name char: default accepts, strict rejects"
     (isOk (header "X(A)" "v") && not (strictName "X(A)"))
   check "security header preset still builds" (isOk (addSecurityHeaders empty))
+  check "value with ';', '=' and space accepted unchanged: text/html; charset=utf-8"
+    (rendered (header "Content-Type" "text/html; charset=utf-8") ==
+       Just "Content-Type: text/html; charset=utf-8")
+  check "hasCRLF detects a bare CR" (hasCRLF "value\rinjected")
+  check "parseLine rejects an empty name: ': value'" (isErr (parseLine ": value"))
+  check "render formats Name: value"
+    (rendered (header "Content-Type" "application/json") == Just "Content-Type: application/json")
+  check "well-known builders: Content-Type, Accept, Authorization, Cache-Control"
+    (rendered (wellKnown HdrContentType "application/json") == Just "Content-Type: application/json" &&
+     rendered (wellKnown HdrAccept "text/html") == Just "Accept: text/html" &&
+     rendered (wellKnown HdrAuthorization "Bearer token") == Just "Authorization: Bearer token" &&
+     rendered (wellKnown HdrCacheControl "no-cache") == Just "Cache-Control: no-cache")
+  check "security header values: HSTS, CSP, nosniff, DENY, and each builds as a header"
+    (hsts 31536000 True True == "max-age=31536000; includeSubDomains; preload" &&
+     standardHSTS == "max-age=31536000; includeSubDomains; preload" &&
+     csp [("default-src", ["'self'"])] == "default-src 'self'" &&
+     noSniff == "nosniff" && noFrame == "DENY" &&
+     isOk (wellKnown HdrStrictTransportSecurity standardHSTS) &&
+     isOk (wellKnown HdrContentSecurityPolicy (csp [("default-src", ["'self'"])])) &&
+     isOk (wellKnown HdrXContentTypeOptions noSniff) &&
+     isOk (wellKnown HdrXFrameOptions noFrame))
+  check "header list: three adds succeed, get finds each, missing name is Nothing"
+    (case addAll [ ("Content-Type", "application/json")
+                 , ("Accept", "application/json")
+                 , ("Authorization", "Bearer xyz") ] of
+       Ok hs => get hs "Content-Type" == Just "application/json" &&
+                get hs "Accept" == Just "application/json" &&
+                get hs "Authorization" == Just "Bearer xyz" &&
+                get hs "X-Missing" == Nothing
+       Err _ => False)
+  check "typed getters read back: contentType, accept, cacheControl"
+    (case addAll [ ("Content-Type", "application/json"), ("Accept", "text/html")
+                 , ("Cache-Control", "no-cache") ] of
+       Ok hs => contentType hs == Just "application/json" &&
+                accept hs == [("text/html", 1.0)] &&
+                cacheControl hs == [("no-cache", Nothing)]
+       Err _ => False)
   putStrLn ""

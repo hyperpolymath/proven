@@ -7,6 +7,10 @@ import Proven.Core
 import Proven.SafeSQL.Types
 import Proven.SafeSQL.Params
 import Proven.SafeSQL.Proofs
+-- The query builder and the safeInsert/safeUpdate/safeDelete helpers.
+import Proven.SafeSQL.Builder
+import Proven.SafeSQL
+import KnownDefects
 import System
 
 %default total
@@ -94,6 +98,12 @@ rejected : Maybe a -> Bool
 rejected Nothing = True
 rejected (Just _) = False
 
+||| The query was built and renders to exactly the given SQL.
+private
+rendersAs : Result SQLError ParameterizedQuery -> String -> Bool
+rendersAs (Ok q) s = toSQL q == s
+rendersAs (Err _) _ = False
+
 ||| Test runner for SQL properties
 export
 runSQLProperties : IO ()
@@ -148,4 +158,36 @@ runSQLProperties = do
     (escapeLikePattern PostgreSQL "100%" == "100\\%" &&
      escapeLikePattern PostgreSQL "a_b" == "a\\_b" &&
      escapeLikePattern MSSQL "100%" == "100[%]")
+  check "identifiers: user_profiles accepted, users; DROP TABLE rejected"
+    (map identifierName (mkIdentifier "user_profiles") == Just "user_profiles" &&
+     rejected (mkIdentifier "users; DROP TABLE"))
+  check "renderValue: integer as digits, TRUE for booleans in PostgreSQL and MySQL"
+    (renderValue PostgreSQL (SQLInt 42) == "42" &&
+     renderValue PostgreSQL (SQLBool True) == "TRUE" &&
+     renderValue MySQL (SQLBool True) == "TRUE")
+  check "builder: SELECT columns, WHERE, ORDER BY DESC and LIMIT render with one placeholder"
+    (rendersAs (do qb <- selectColumnsFrom PostgreSQL ["id", "name", "email"] "users"
+                   qb <- whereEq "active" (SQLBool True) qb
+                   qb <- orderByDesc "created_at" qb
+                   build (limit 10 qb))
+       "SELECT \"id\", \"name\", \"email\" FROM \"users\" WHERE \"active\" = $1 ORDER BY \"created_at\" DESC LIMIT 10")
+  check "safeInsert renders quoted columns and one placeholder per value"
+    (rendersAs (safeInsert PostgreSQL "users"
+                  [("name", SQLText "Alice"), ("email", SQLText "alice@example.com")])
+       "INSERT INTO \"users\" (\"name\", \"email\") VALUES ($1, $2)")
+  check "assertNoInjection flags UNION SELECT and a quote-comment payload"
+    (isErr (assertNoInjection "1 UNION SELECT * FROM passwords") &&
+     isErr (assertNoInjection "admin'--"))
+  -- Moved from the retired unit file; each reproduces a library defect
+  -- today and is a strict expected failure (see KnownDefects).
+  knownDefect SqlUpdateWhereLiteralCondition "safeUpdate renders WHERE id = placeholder"
+    (rendersAs (safeUpdate PostgreSQL "users" [("name", SQLText "Bob")] "id" (SQLInt 1))
+               "UPDATE \"users\" SET \"name\" = $1 WHERE \"id\" = $2")
+  knownDefect SqlDeleteWhereMissingColumn "safeDelete renders WHERE id = placeholder"
+    (rendersAs (safeDelete PostgreSQL "users" "id" (SQLInt 1))
+               "DELETE FROM \"users\" WHERE \"id\" = $1")
+  knownDefect SqlValidateRejectsOwnQueries
+    "validate accepts a safeInsert query and a parameterised SELECT"
+    (isOk (safeInsert PostgreSQL "users" [("name", SQLText "Alice")] >>= validate) &&
+     isOk (validate (sql PostgreSQL "SELECT * FROM users WHERE id = $1" [SQLInt 42])))
   putStrLn ""

@@ -63,4 +63,20 @@ runMathProperties = do
        _ => False)
   check "clamping boundaries"
     (all (\x => let y = clamp (-10) 10 x in y >= -10 && y <= 10) samples)
+  -- Exact values (moved from the retired tests/unit/SafeMathUnit.idr, whose
+  -- safeAdd/safeSub/safeMul/safeAbs/safeNegate names are now addChecked,
+  -- subChecked, mulChecked, absSafe and negateInt64).
+  check "checked add/sub/mul exact values: 1+2=3, -5+10=5, 10-3=7, 5-5=0, 0-100=-100, 6*7=42, 0*999=0, -3*4=-12"
+    (addChecked 1 2 == Just 3 && addChecked (-5) 10 == Just 5 &&
+     subChecked 10 3 == Just 7 && subChecked 5 5 == Just 0 &&
+     subChecked 0 100 == Just (-100) &&
+     mulChecked 6 7 == Just 42 && mulChecked 0 999 == Just 0 &&
+     mulChecked (-3) 4 == Just (-12))
+  check "safeDiv/safeMod exact values: 10/2=5, 0/5=0, 7/3=2, 10 mod 3=1, 15 mod 5=0"
+    (safeDiv 10 2 == Just 5 && safeDiv 0 5 == Just 0 && safeDiv 7 3 == Just 2 &&
+     safeMod 10 3 == Just 1 && safeMod 15 5 == Just 0)
+  check "absSafe and negateInt64 exact values: |5|=5, |-5|=5, |0|=0, -(5)=-5, -(-5)=5, -(0)=0"
+    (absSafe 5 == Just 5 && absSafe (-5) == Just 5 && absSafe 0 == Just 0 &&
+     negateInt64 5 == Just (-5) && negateInt64 (-5) == Just 5 &&
+     negateInt64 0 == Just 0)
   putStrLn "Two definitional zero-denominator proofs typechecked; other checks are finite execution."

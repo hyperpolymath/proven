@@ -4,6 +4,7 @@ module SafeStringProps
 
 import Proven.Core
 import Proven.SafeString
+import KnownDefects
 import Proven.SafeString.Proofs
 import Data.List
 import Data.String
@@ -154,4 +155,21 @@ runStringProperties = do
     (escapeShell "it's" == "'it'\\''s'")
   check "prop_asciiIsValidUTF8: ASCII corpus encodes to valid UTF-8"
     (all (\s => not (isAscii s) || isValidUTF8 (stringToBytes s)) corpus)
+  check "non-ASCII text (CJK, emoji) encodes through encodeUTF8 to valid UTF-8"
+    (all (\s => map isValidUTF8 (encodeUTF8 (map (cast . ord) (unpack s))) == Just True)
+         ["日本語", "emoji 🎉"])
+  check "escapeHTML leaves text without special characters unchanged"
+    (escapeHTML "safe text" == "safe text")
+  check "escapeJS escapes single quotes and newlines"
+    (escapeJS "alert('xss')" == "alert(\\'xss\\')" && escapeJS "line1\nline2" == "line1\\nline2")
+  check "escapeSQL leaves text without quotes unchanged"
+    (escapeSQL "normal" == "normal")
+  check "trim strips surrounding spaces, keeps inner spaces, and maps empty to empty"
+    (Proven.SafeString.trim "  hello  " == "hello" &&
+     Proven.SafeString.trim "no spaces" == "no spaces" && Proven.SafeString.trim "" == "")
+  -- Moved from the retired unit file; reproduces a library defect today and
+  -- is a strict expected failure (see KnownDefects).
+  knownDefect StringToBytesTruncatesCodePoints
+    "non-ASCII strings encode to valid UTF-8 via stringToBytes (CJK, emoji)"
+    (all (isValidUTF8 . stringToBytes) ["\x65E5\x672C\x8A9E", "emoji \x1F389"])
   putStrLn ""
