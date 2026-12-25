@@ -146,4 +146,33 @@ runCommandProperties = do
     (all (\s => unescapeForDisplay (escapeShellArg s) == s) payloads)
   check "payload command names rejected by cmd"
     (all (\s => isNothing (cmd s)) payloads)
+  -- Moved from tests/unit/SafeCommandUnit.idr (old API `validateCommand`,
+  -- `escapeArg POSIX|Windows`, `isDangerous`, `safeLs`, ...); translated to
+  -- the current names.
+  check "absolute command path /usr/bin/ls accepted by cmd" (isJust (cmd "/usr/bin/ls"))
+  check "escapeShellArg exact output: hello world -> 'hello world', a;b -> 'a;b'"
+    (escapeShellArg "hello world" == "'hello world'" && escapeShellArg "a;b" == "'a;b'")
+  check "escapeCmdArg (Windows): hello unchanged, hello world -> \"hello world\""
+    (escapeCmdArg "hello" == "hello" && escapeCmdArg "hello world" == "\"hello world\"")
+  check "builder renders git --no-pager log --oneline -5"
+    (build (addArg "-5" (addLong "oneline" (addArg "log" (addLong "no-pager" (command "git")))))
+       == "git --no-pager log --oneline -5")
+  check "containsDangerousPattern flags ; $( ` | payloads and passes a safe argument"
+    (all containsDangerousPattern ["; rm -rf /", "$(rm -rf /)", "`rm -rf /`", "| cat /etc/passwd"] &&
+     not (containsDangerousPattern "safe argument"))
+  check "pipeline renders cat file.txt | grep pattern | wc -l"
+    (renderPipeline (Pipe (Pipe (Single (cat ["file.txt"])) (grep "pattern" []))
+                          (withFlag "-l" (cmdUnsafe "wc")))
+       == "cat file.txt | grep pattern | wc -l")
+  check "redirect renders echo hello > output.txt"
+    (renderRedirect (ToFile (echo "hello") "output.txt") == "echo hello > output.txt")
+  check "common commands render as written: ls /home, cp src dst, git status"
+    (render (ls ["/home"]) == "ls /home" && render (cp "src" "dst") == "cp src dst" &&
+     render (git [arg "status"]) == "git status")
+  -- There is no `cd` builder; the traversal gate it targeted is isSafePath,
+  -- which `rm` applies by dropping unsafe paths.
+  check "path traversal ../../../etc rejected by isSafePath (rm drops it)"
+    (not (isSafePath "../../../etc") && render (rm ["../../../etc"]) == "rm")
+  check "escapeEnvValue: safe unchanged, with spaces -> 'with spaces'"
+    (escapeEnvValue "safe" == "safe" && escapeEnvValue "with spaces" == "'with spaces'")
   putStrLn ""

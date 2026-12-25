@@ -92,4 +92,14 @@ runEmailProperties = do
   check "trailing dot in local part rejected" (not (accepts "a.@example.com"))
   check "lone-dot and dot-led local parts rejected"
     (not (accepts ".@example.com") && not (accepts ".a@example.com"))
+  check "malformed addresses rejected: @example.com, user@, user@@example.com, user@.com, user @example.com"
+    (all (not . accepts)
+         ["@example.com", "user@", "user@@example.com", "user@.com", "user @example.com"])
+  check "parts split for dotted plus-tagged local part: alice.smith+work@mail.example.org"
+    (map getLocalPart (validateEmail "alice.smith+work@mail.example.org") == Just "alice.smith+work" &&
+     map getDomain (validateEmail "alice.smith+work@mail.example.org") == Just "mail.example.org")
+  check "isValidEmail: valid@example.com True, invalid False"
+    (isValidEmail "valid@example.com" && not (isValidEmail "invalid"))
+  check "numeric domain labels validate: user@123.456.789.0"
+    (accepts "user@123.456.789.0")
   putStrLn ""

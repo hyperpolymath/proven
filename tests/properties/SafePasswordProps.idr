@@ -4,6 +4,7 @@ module SafePasswordProps
 
 import Proven.Core
 import Proven.SafePassword
+import KnownDefects
 import Data.List
 import System
 
@@ -21,11 +22,12 @@ import System
 ||| strength, for `strength = quickStrengthCheck` (a 12+ char password using
 ||| all four character classes has ~78 bits of pool entropy before pattern
 ||| penalties; observed Strong/VeryStrong on sampled inputs). Blocked by:
-||| `quickStrengthCheck`/`analyzeStrength` are `covering`, so this total
-||| module can neither run them nor mention them even in a type; the
-||| proposition is therefore named as a family over the strength function,
-||| to be instantiated at `quickStrengthCheck`. `checkPolicy` also goes
-||| through `unpack`. This names the proposition; it is not a witness.
+||| `quickStrengthCheck`/`analyzeStrength` are `covering`, so no total
+||| definition here can mention them, even in a type; the proposition is
+||| therefore named as a family over the strength function, to be
+||| instantiated at `quickStrengthCheck`. (The runner below, which runs
+||| them on finite inputs, is annotated `covering` for that reason.)
+||| `checkPolicy` also goes through `unpack`. This names the proposition; it is not a witness.
 public export
 StrictValidHasMinStrengthObligation : (String -> StrengthLevel) -> Type
 StrictValidHasMinStrengthObligation strength =
@@ -76,8 +78,45 @@ isMissingSymbol _ = False
 isTooShort (TooShort _ _) = True
 isTooShort _ = False
 
+private
+isKeyboard, isRepeated, isDate : Pattern -> Bool
+isKeyboard (KeyboardPattern _) = True
+isKeyboard _ = False
+isRepeated (RepeatedPattern _ _) = True
+isRepeated _ = False
+isDate (DatePattern _) = True
+isDate _ = False
+
+private
+isSequentialPattern : Pattern -> Bool
+isSequentialPattern (SequentialChars _) = True
+isSequentialPattern _ = False
+
+||| Crack time below one day (86400 s).
+private
+underADay : CrackTime -> Bool
+underADay Instant = True
+underADay (Seconds _) = True
+underADay (Minutes _) = True
+underADay (Hours _) = True
+underADay _ = False
+
+||| Crack time above 1000 years (ten centuries or `Never`).
+private
+overAMillennium : CrackTime -> Bool
+overAMillennium (Centuries n) = n >= 10
+overAMillennium Never = True
+overAMillennium _ = False
+
+||| Run `validatePassword defaultPolicy` and test the violation list.
+private
+defaultRejectedWith : (List PolicyViolation -> Bool) -> String -> Bool
+defaultRejectedWith p s = case validatePassword defaultPolicy (MkRawPassword s) of
+  Left vs => p vs
+  Right _ => False
+
 ||| Test runner for password properties
-export
+export covering
 runPasswordProperties : IO ()
 runPasswordProperties = do
   putStrLn "SafePassword Property Tests"
@@ -107,4 +146,45 @@ runPasswordProperties = do
     (case validatePassword strictPolicy (MkRawPassword "Str0ng!Pass#2024") of
        Right _ => True
        Left _ => False)
+  -- Moved from the retired tests/unit/SafePasswordUnit.idr. Its NISTPolicy
+  -- is `defaultPolicy` ("NIST SP 800-63B inspired"), isCommonPassword is
+  -- `isCommonPattern`, and estimateCrackTime is the `crackTime` field of
+  -- `analyzeStrength`.
+  check "defaultPolicy (NIST) accepts MyStr0ng!Pass and rejects weak as too short"
+    (isValidPassword defaultPolicy "MyStr0ng!Pass" &&
+     defaultRejectedWith (any isTooShort) "weak")
+  -- The unit file expected NIST to reject a digit-free password; the policy
+  -- deliberately sets requireDigit = False ("NIST doesn't require
+  -- complexity"), so the expectation is corrected to acceptance.
+  check "defaultPolicy (NIST) does not require a digit: NoDigitsHere! accepted"
+    (isValidPassword defaultPolicy "NoDigitsHere!")
+  check "quickStrengthCheck rates password as VeryWeak"
+    (quickStrengthCheck "password" == VeryWeak)
+  -- The unit file's top level was Strong; the scale now has VeryStrong
+  -- above it, so the claim is checked as "at least Strong".
+  check "quickStrengthCheck rates xK9$mN2@pL5!qR8# at least Strong"
+    (quickStrengthCheck "xK9$mN2@pL5!qR8#" >= Strong)
+  check "detectPatterns finds keyboard (qwerty123), repeated (aaaaaa) and date (19901225) patterns"
+    (any isKeyboard (detectPatterns "qwerty123") &&
+     any isRepeated (detectPatterns "aaaaaa") &&
+     any isDate (detectPatterns "19901225"))
+  check "isCommonPattern: password, 123456, qwerty common; xK9$mN2@pL5!qR8#vB not"
+    (isCommonPattern "password" && isCommonPattern "123456" &&
+     isCommonPattern "qwerty" && not (isCommonPattern "xK9$mN2@pL5!qR8#vB"))
+  check "crack time: password under a day, xK9$mN2@pL5!qR8#vB7& over 1000 years"
+    (underADay (crackTime (analyzeStrength "password")) &&
+     overAMillennium (crackTime (analyzeStrength "xK9$mN2@pL5!qR8#vB7&")))
+  check "calculateEntropy password < calculateEntropy xK9$mN2@pL5!qR8#"
+    (calculateEntropy "password" < calculateEntropy "xK9$mN2@pL5!qR8#")
+  -- Moved from the retired unit file; each reproduces a library defect
+  -- today and is a strict expected failure (see KnownDefects).
+  knownDefect PasswordCommonRatedFair
+    "quickStrengthCheck rates Password1 (a listed common password) as Weak"
+    (quickStrengthCheck "Password1" == Weak)
+  knownDefect PasswordLeetSpeakUndetected
+    "quickStrengthCheck rates MyP@ssw0rd! (leet-speak of password) as Fair"
+    (quickStrengthCheck "MyP@ssw0rd!" == Fair)
+  knownDefect PasswordShortSequenceUndetected
+    "detectPatterns finds a sequential run in abc123"
+    (any isSequentialPattern (detectPatterns "abc123"))
   putStrLn ""

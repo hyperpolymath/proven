@@ -4,6 +4,7 @@ module SafeJsonProps
 
 import Proven.Core
 import Proven.SafeJson
+import Data.Maybe
 import System
 
 %default total
@@ -12,6 +13,10 @@ import System
 -- for null/true/false/""/[]/{}, otherwise the full `parse` state machine),
 -- `parse : String -> Either ParseError JsonValue`, `get` for object lookup,
 -- `at` for array indexing. There is no `stringify`; `show` renders JSON.
+-- The path accessors (`getAt`, `getPath`, `getStringAt`, `getIntAt`, ...)
+-- in Proven.SafeJson.Access are only `covering`, so the runner that calls
+-- them is annotated `covering` (an honest, weaker claim); the module
+-- default stays `total` and nothing is marked `partial`.
 
 ||| Property: parsing "{}" yields the empty object (holds via parseJson's
 ||| literal dispatch; the full parser is exercised at runtime below).
@@ -113,8 +118,13 @@ rejects s = case parse s of
   Right _ => False
   Left _ => True
 
+private
+listMaybeEq : Maybe (List JsonValue) -> List JsonValue -> Bool
+listMaybeEq (Just xs) ys = listEq xs ys
+listMaybeEq Nothing _ = False
+
 ||| Test runner for JSON properties
-export
+export covering
 runJsonProperties : IO ()
 runJsonProperties = do
   putStrLn "SafeJson Property Tests"
@@ -177,4 +187,30 @@ runJsonProperties = do
   check "show on JsonValue resolves (single instance) and renders as before"
     (show (JsonArray [JsonNull, JsonBool True, JsonObject [("k", JsonString "v")]])
        == "[null, true, {\"k\": \"v\"}]")
+  -- Moved from the retired tests/unit/SafeJsonUnit.idr (its getString /
+  -- getInt / getBool / getArray / getArrayIndex are now getStringAt,
+  -- getIntAt, getBoolAt, getArrayAt and getAt "items[i]").
+  check "full parser: string-valued object, multi-digit number, top-level string"
+    (parsesTo "{\"key\": \"value\"}" (JsonObject [("key", JsonString "value")]) &&
+     parsesTo "42" (JsonNumber 42.0) &&
+     parsesTo "\"string\"" (JsonString "string"))
+  let person = parseJsonOr JsonNull "{\"name\": \"Alice\", \"age\": 30, \"active\": true}"
+  check "typed accessors on a parsed object: name=Alice, age=30, active=true"
+    (getStringAt "name" person == Just "Alice" &&
+     getIntAt "age" person == Just 30 &&
+     getBoolAt "active" person == Just True)
+  check "typed accessors miss an absent key and a type mismatch"
+    (isNothing (getStringAt "missing" person) && isNothing (getIntAt "name" person))
+  let nested = parseJsonOr JsonNull "{\"user\": {\"profile\": {\"name\": \"Bob\"}}}"
+  check "getPath / getAt reach a nested value and miss a bad path"
+    (maybeEq (getPath [Key "user", Key "profile", Key "name"] nested) (Just (JsonString "Bob")) &&
+     maybeEq (getAt "user.profile.name" nested) (Just (JsonString "Bob")) &&
+     maybeEq (getPath [Key "user", Key "invalid"] nested) Nothing)
+  let items = parseJsonOr JsonNull "{\"items\": [10, 20, 30]}"
+  check "getArrayAt / getAt index into a parsed array, out of bounds misses"
+    (listMaybeEq (getArrayAt "items" items) [JsonNumber 10.0, JsonNumber 20.0, JsonNumber 30.0] &&
+     maybeEq (getAt "items[0]" items) (Just (JsonNumber 10.0)) &&
+     maybeEq (getAt "items[99]" items) Nothing)
+  check "isValidJson accepts a 3-deep nested object"
+    (isValidJson "{\"a\": {\"b\": {\"c\": 1}}}")
   putStrLn ""

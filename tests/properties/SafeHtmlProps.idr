@@ -138,4 +138,39 @@ runHtmlProperties = do
     (sanitizeAttrValue "a" "href" "https://example.com" == Just "https://example.com" &&
      sanitizeAttrValue "div" "onclick" "evil()" == Nothing &&
      sanitizeAttrValue "a" "href" "javascript:alert(1)" == Nothing)
+  -- The apostrophe entity is the hex form &#x27; (the same character as
+  -- decimal &#39;), as escapeHTML in Proven.SafeString.Escape emits it.
+  check "apostrophe escaped as &#x27;, plain text unchanged by escaping"
+    (escapeHtmlContent "it's" == "it&#x27;s" && escapeHtmlContent "Hello World" == "Hello World")
+  check "attribute escaping: double quotes and ampersand"
+    (escapeHtmlAttr "say \"hello\"" == "say &quot;hello&quot;" && escapeHtmlAttr "a&b" == "a&amp;b")
+  check "sanitizeUrl keeps http:, refuses data: and vbscript:"
+    (sanitizeUrl "http://example.com" == Just "http://example.com" &&
+     sanitizeUrl "data:text/html,<script>" == Nothing &&
+     sanitizeUrl "vbscript:msgbox" == Nothing)
+  check "builder renders attributes in order and escaped text"
+    (build (withText "Hello" (withAttr "id" "main" (withAttr "class" "container" (element "div"))))
+       == "<div class=\"container\" id=\"main\">Hello</div>")
+  -- Attribute values go through escapeHtmlAttr, which encodes '/' as &#x2F;.
+  check "link builder: withHref accepts an https URL"
+    (map (build . withText "Click here") (withHref "https://example.com" (element "a"))
+       == Just "<a href=\"https:&#x2F;&#x2F;example.com\">Click here</a>")
+  check "nested elements: child builder rendered inside parent"
+    (build (withChild (withText "Paragraph" (element "p")) (element "div"))
+       == "<div><p>Paragraph</p></div>")
+  check "strict sanitiser removes script and p tags"
+    (sanitizeStrict "<script>alert('xss')</script><p>Safe content</p>"
+       == "alert(&#x27;xss&#x27;)Safe content")
+  check "isBlacklistedTag: style and iframe blacklisted, p not"
+    (isBlacklistedTag "style" && isBlacklistedTag "iframe" && not (isBlacklistedTag "p"))
+  check "isEventHandler: onclick, onmouseover, onload yes; class no"
+    (isEventHandler "onclick" && isEventHandler "onmouseover" && isEventHandler "onload" &&
+     not (isEventHandler "class"))
+  -- trustHtml is an unchecked assertion by the caller (documented WARNING);
+  -- untrusted input reaches TrustedHtml only through escapeUntrusted.
+  check "trustHtml wraps its input unchanged"
+    (unTrust (trustHtml "<p>Pre-sanitized content</p>") == "<p>Pre-sanitized content</p>")
+  check "untrusted content is escaped on the way to TrustedHtml"
+    (unTrust (escapeUntrusted (untrusted "<script>evil()</script>"))
+       == "&lt;script&gt;evil()&lt;/script&gt;")
   putStrLn ""
