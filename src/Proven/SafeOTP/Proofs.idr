@@ -93,6 +93,7 @@ emptyStringsEqual = Refl
 ||| the `||`.
 export
 0 codeValidatesAgainstSelf : (code : OTPCode) -> validateTOTPCode code [code] = True
+codeValidatesAgainstSelf code = rewrite constantTimeCompareRefl code.code in Refl
 
 ||| OWED: TOTP validation accepts a code if it matches anywhere in
 ||| the candidate list. By definition `validateTOTPCode code codes =
@@ -109,9 +110,10 @@ export
 ||| `rewrite` step for `_ :: _`), once a `Data.List.any` extensionality
 ||| lemma is in `contrib` — or inline the induction here.
 export
-0 codeInListValidates : (code : OTPCode) -> (codes : List OTPCode) ->
+codeInListValidates : (code : OTPCode) -> (codes : List OTPCode) ->
                         any (\e => constantTimeCompare code.code e.code) codes = True ->
                         validateTOTPCode code codes = True
+codeInListValidates _ _ prf = prf
 
 ||| OWED: HOTP validation of identical codes succeeds —
 ||| `validateHOTPCode code code = True`. By definition
@@ -125,6 +127,7 @@ export
 ||| follows immediately once `constantTimeCompareRefl` is in scope.
 export
 0 identicalHOTPValid : (code : OTPCode) -> validateHOTPCode code code = True
+identicalHOTPValid code = constantTimeCompareRefl code.code
 
 ||| Validation against empty list always fails.
 public export

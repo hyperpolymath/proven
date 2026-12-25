@@ -84,6 +84,24 @@ public export
 
 ||| OWED: if `Not (length a = length b)` then
 ||| `constantTimeEqual a b = False`. Operationally true because the
+
+||| Two different numbers are told apart by `==`.
+natNeqFalse : (m, n : Nat) -> Not (m = n) -> (m == n) = False
+natNeqFalse Z Z contra = absurd (contra Refl)
+natNeqFalse Z (S _) _ = Refl
+natNeqFalse (S _) Z _ = Refl
+natNeqFalse (S k) (S j) contra = natNeqFalse k j (\prf => contra (cong S prf))
+
+||| The corrected form of `differentLengthUnequal`, proved: the length is
+||| the one `constantTimeEqual` itself measures, `length (unpack a)`. The
+||| statement above measures `Prelude.String.length a` instead, a
+||| different primitive, and Idris2 has no rule relating the two.
+public export
+differentUnpackedLengthUnequal : (a, b : String) ->
+                                 Not (length (unpack a) = length (unpack b)) ->
+                                 constantTimeEqual a b = False
+differentUnpackedLengthUnequal a b contra =
+  rewrite natNeqFalse (length (unpack a)) (length (unpack b)) contra in Refl
 ||| `constantTimeEqual` definition first computes
 ||| `length as /= length bs` (with `as = unpack a`, `bs = unpack b`)
 ||| and returns `False` immediately when this `Bool` is `True`.
@@ -133,6 +151,7 @@ public export
 ||| then `constantTimeEqRefl (tokenString tok)`.
 public export
 0 tokenValidatesSelf : (tok : CSRFToken) -> validateToken tok (tokenString tok) = True
+tokenValidatesSelf tok = constantTimeEqRefl (tokenString tok)
 
 ||| OWED: `validateDoubleSubmit (MkDoubleSubmit val val) = True` for
 ||| every `val : String`. By unfolding,
@@ -151,6 +170,7 @@ public export
 public export
 0 identicalDoubleSubmitValid : (val : String) ->
                                validateDoubleSubmit (MkDoubleSubmit val val) = True
+identicalDoubleSubmitValid val = constantTimeEqRefl val
 
 ||| Two tests do not hold together if the first fails.
 notWithoutFirst : (a, b : Bool) -> a = False -> (a && b) = False
