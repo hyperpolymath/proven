@@ -8,7 +8,7 @@
 #
 # For every module IPKG lists or its build compiled (a .ttc under the build
 # directory with a source under sourcedir), load it in the Idris2 REPL
-# (--find-ipkg) and ask about each module- or namespace-level signature the detector
+# (with the settings IPKG declares) and ask about each module- or namespace-level signature the detector
 # (scripts/idris-bodiless.awk) found: :printdef where the detector saw clauses
 # (Idris must list some), :di where it saw none. :di prints "undefined" for a
 # declaration with no definition and "Foreign definition" for %foreign.
@@ -36,6 +36,23 @@ root=$(cd "$(dirname "$ipkg")" && pwd)
 srcdir=$(sed -n 's/^sourcedir[[:space:]]*=[[:space:]]*"\(.*\)"[[:space:]]*$/\1/p' "$ipkg")
 srcdir=${srcdir:-.}
 mkdir -p "$out"
+# The REPL is given IPKG's settings explicitly. --find-ipkg takes the first
+# .ipkg that listDir returns for the current directory (Idris2 0.8.0,
+# Core/Directory.idr, findIpkgFile), and this repository keeps several at its
+# root (core-only, test-simple, test-ffi, proven-ffi, ...), so which one it
+# reads depends on the filesystem. CI on 9fe07c8 read one without contrib or
+# this build directory, rebuilt modules and failed on
+# `Module Data.Nat.Division not found`. The flags are read with
+# `idris2 --dump-ipkg-json`, so IPKG stays their only source.
+command -v jq >/dev/null || { echo "NOT RUN: jq not on PATH" >&2; exit 2; }
+pkgjson=$(cd "$root" && idris2 --dump-ipkg-json "$(basename "$ipkg")") \
+  || { echo "NOT RUN: idris2 could not read $ipkg" >&2; exit 2; }
+mapfile -t replflags < <(jq -r '
+  "--source-dir", (.sourcedir // "."), "--build-dir", (.builddir // "build"),
+  (.depends // [] | .[] | keys[0] | select(. != "base" and . != "prelude") | ("-p", .))
+' <<<"$pkgjson")
+read -r -a pkgopts <<<"$(jq -r '.opts // ""' <<<"$pkgjson")"
+repl() { (cd "$root" && idris2 --no-banner "${replflags[@]}" "${pkgopts[@]}" "$1"); }
 fail=0
 bad() { echo "FAIL: $*" >&2; fail=1; }
 
@@ -75,7 +92,7 @@ while IFS= read -r mod; do
                  print (($6 == "defined") ? ":printdef " : ":di ") M "." s q($4) }
     END { print ":q" }
   ' "$tag.rows" > "$tag.cmd"
-  (cd "$root" && idris2 --no-banner --find-ipkg "$file" < "$tag.cmd" > "$tag.out" 2>&1) || true
+  repl "$file" < "$tag.cmd" > "$tag.out" 2>&1 || true
   # Split the transcript at each "<module>> " prompt: response i answers command i.
   awk -v P="$mod> " -v C="$tag.cmd" -v R="$tag.rows" -v F="$file" '
     BEGIN {
@@ -144,7 +161,7 @@ while IFS= read -r mod; do
       done
       echo ":q"
     } > "$tag.extra.cmd"
-    (cd "$root" && idris2 --no-banner --find-ipkg "$file" < "$tag.extra.cmd" > "$tag.extra.out" 2>&1) || true
+    repl "$file" < "$tag.extra.cmd" > "$tag.extra.out" 2>&1 || true
     awk -v P="$mod> " '
       { line = $0; while (index(line, P) == 1) { r++; n = 0; line = substr(line, length(P) + 1) }
         if (r == 0) next
