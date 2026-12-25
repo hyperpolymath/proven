@@ -17,8 +17,20 @@ Proven.FFI.HeaderBorrow|alone|Checked by scripts/test-header-borrow.sh
 Proven.FFI.HeaderBoundary|alone|Checked by scripts/test-header-boundary.sh
 Proven.FFI.RefCBits8|alone|Checked by scripts/test-refc-decoder.sh
 
+Proven.SafeBuffer.Proofs|broken|1 error. The proof of writeAddsOne has not compiled since 2026-05-30
+Proven.SafeCapability.Proofs|broken|5 errors since 2026-05-30
+Proven.SafeCSP.Proofs|broken|5 errors. Has not compiled since it was added on 2026-03-30
+Proven.SafeCSRF.Proofs|broken|1 error. Has not compiled since it was added on 2026-03-30
+Proven.SafeHSTS.Proofs|broken|11 errors. Has not compiled since it was added on 2026-03-30
+Proven.SafeOTP.Proofs|broken|4 errors. Has not compiled since it was added on 2026-03-30
+Proven.SafeRateLimiter.Proofs|broken|5 errors. Has not compiled since it was added on 2026-03-30
+Proven.SafeRBAC.Proofs|broken|7 errors. Has not compiled since it was added on 2026-03-30
+Proven.SafeSemVer.Proofs|broken|17 errors. Has not compiled since it was added on 2026-03-30
+Proven.SafeSRI.Proofs|broken|1 error. Has not compiled since it was added on 2026-03-30
 Proven.Callbacks|broken|registerCallback does not type-check
 Proven.FFI.Buffer|broken|Does not parse: a variable is named data, a reserved word
 Proven.FFI.Echidna|broken|Does not parse
 Proven.FFI.LRU|broken|Defines its foreign functions twice
 Proven.FFI.Resource|broken|Defines its foreign functions twice
+SafeHistory|broken|The proof of clearIsEmpty does not compile
+SafeState|broken|The proof of resetReturnsToInitial does not compile

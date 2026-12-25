@@ -157,3 +157,22 @@ compatibleWithSelf v stable =
 ||| chained through `comparePre`.
 public export
 0 satisfiesGTERefl : (v : SemVer) -> satisfiesGTE v v = True
+
+||| A number compares equal to itself.
+compareNatSelf : (n : Nat) -> compare n n = EQ
+compareNatSelf 0 = Refl
+compareNatSelf (S n) = compareNatSelf n
+
+||| The part of `satisfiesGTERefl` that can be proved: a release version,
+||| one with no prerelease tags, satisfies `>=` itself. The statement above
+||| also covers prerelease tags. Text tags are compared by a primitive that
+||| Idris2 does not compute on a variable, and the tag-list comparison is
+||| local to the `Ord SemVer` instance, so a proof file cannot name it.
+public export
+satisfiesGTEReflRelease : (major, minor, patch : Nat) -> (build : List String) ->
+                          satisfiesGTE (MkSemVer major minor patch [] build)
+                                       (MkSemVer major minor patch [] build) = True
+satisfiesGTEReflRelease major minor patch build =
+  rewrite compareNatSelf major in
+  rewrite compareNatSelf minor in
+  rewrite compareNatSelf patch in Refl
