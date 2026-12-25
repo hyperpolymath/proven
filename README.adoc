@@ -151,8 +151,8 @@ only. Any non‑Idris safety logic in bindings is being removed or rewritten.
 | Signatures with no definition (216 erased, 28 runtime, in 44 files; counted 2026-12-25). Idris 2 0.8.0 reports each one `total`, so each is in effect a postulate that the `believe_me` count does not see. All are owed: link:verification/bodiless-ledger.tsv[ledger], gated by `scripts/check-idris-bodiless.sh`
 
 | assert_total / assert_smaller
-| 1
-| 1 non-comment site (`assert_smaller` in `SafeInput`); it bypasses the totality checker (see <<proof-status>>)
+| 0
+| No non-comment sites under `src/`; the last one (`assert_smaller` in `SafeInput.tokenize`) was removed by structural recursion (see <<proof-status>>)
 
 | `%default covering` modules
 | 4

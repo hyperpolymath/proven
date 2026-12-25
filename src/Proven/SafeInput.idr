@@ -260,26 +260,55 @@ data ExprToken : Type where
   TokRParen : ExprToken
 
 ||| Tokenize a simple arithmetic expression
+|||
+||| Structural state machine: digits accumulate in `cur` (reversed)
+||| and flush as one TokNum on a delimiter or at end of input. Every
+||| recursive call is on the tail of the input list, so termination
+||| is checked by `%default total` with no totality escape hatch
+||| (the previous span-based version needed one, because the
+||| totality checker cannot see that span's remainder is smaller).
 export
 tokenize : String -> InputResult (List ExprToken)
-tokenize s = go (unpack (trim s)) []
+tokenize s = go (unpack (trim s)) [] []
   where
-    go : List Char -> List ExprToken -> InputResult (List ExprToken)
-    go [] acc = Valid (reverse acc)
-    go (' ' :: cs) acc = go cs acc
-    go ('+' :: cs) acc = go cs (TokPlus :: acc)
-    go ('-' :: cs) acc = go cs (TokMinus :: acc)
-    go ('*' :: cs) acc = go cs (TokMul :: acc)
-    go ('/' :: cs) acc = go cs (TokDiv :: acc)
-    go ('%' :: cs) acc = go cs (TokMod :: acc)
-    go ('(' :: cs) acc = go cs (TokLParen :: acc)
-    go (')' :: cs) acc = go cs (TokRParen :: acc)
-    go cs@(c :: _) acc =
+    flush : List Char -> List ExprToken -> Maybe (List ExprToken)
+    flush [] acc = Just acc
+    flush ds acc = case parseInteger (pack (reverse ds)) of
+                     Nothing => Nothing
+                     Just n => Just (TokNum n :: acc)
+
+    go : List Char -> List ExprToken -> List Char
+      -> InputResult (List ExprToken)
+    go [] acc cur = case flush cur acc of
+                       Nothing => Invalid "Invalid number"
+                       Just acc' => Valid (reverse acc')
+    go (' ' :: cs) acc cur = case flush cur acc of
+                               Nothing => Invalid "Invalid number"
+                               Just acc' => go cs acc' []
+    go ('+' :: cs) acc cur = case flush cur acc of
+                               Nothing => Invalid "Invalid number"
+                               Just acc' => go cs (TokPlus :: acc') []
+    go ('-' :: cs) acc cur = case flush cur acc of
+                               Nothing => Invalid "Invalid number"
+                               Just acc' => go cs (TokMinus :: acc') []
+    go ('*' :: cs) acc cur = case flush cur acc of
+                               Nothing => Invalid "Invalid number"
+                               Just acc' => go cs (TokMul :: acc') []
+    go ('/' :: cs) acc cur = case flush cur acc of
+                               Nothing => Invalid "Invalid number"
+                               Just acc' => go cs (TokDiv :: acc') []
+    go ('%' :: cs) acc cur = case flush cur acc of
+                               Nothing => Invalid "Invalid number"
+                               Just acc' => go cs (TokMod :: acc') []
+    go ('(' :: cs) acc cur = case flush cur acc of
+                               Nothing => Invalid "Invalid number"
+                               Just acc' => go cs (TokLParen :: acc') []
+    go (')' :: cs) acc cur = case flush cur acc of
+                               Nothing => Invalid "Invalid number"
+                               Just acc' => go cs (TokRParen :: acc') []
+    go (c :: cs) acc cur =
       if isDigit c
-        then let (numChars, rest) = span isDigit cs
-             in case parseInteger (pack numChars) of
-                  Nothing => Invalid "Invalid number"
-                  Just n => go (assert_smaller cs rest) (TokNum n :: acc)
+        then go cs acc (c :: cur)
         else Invalid ("Unexpected character: " ++ singleton c)
 
 -- ============================================================================
