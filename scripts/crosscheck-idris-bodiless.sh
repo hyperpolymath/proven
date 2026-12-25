@@ -116,7 +116,16 @@ while IFS= read -r mod; do
       }
     }
   ' "$tag.out" > "$tag.verdicts"
-  if grep -q '^LOADFAIL' "$tag.verdicts"; then bad "$mod did not load in the Idris2 REPL (see $tag.out)"; continue; fi
+  if grep -q '^LOADFAIL' "$tag.verdicts"; then
+    bad "$mod did not load in the Idris2 REPL (see $tag.out)"
+    # Show the evidence in the log too: the transcript before the first
+    # prompt, every error line, and how many responses came back.
+    printf '  commands: %d; prompts seen: %d\n' "$(wc -l < "$tag.cmd")" "$(grep -o "$mod> " "$tag.out" | wc -l)" >&2
+    { awk -v P="$mod> " 'index($0, P) == 1 { exit } { print }' "$tag.out" | head -n 20
+      grep -nE '^(Error|Uncaught error):|^[[:space:]]*[0-9]+ \| ' "$tag.out" | head -n 20
+      tail -n 5 "$tag.out"; } | sed 's/^/  | /' >&2
+    continue
+  fi
   while IFS=$'\t' read -r _ f l n lex idr; do
     queried=$((queried + 1))
     if [[ $lex != "$idr" ]]; then bad "$f:$l: $n: detector says $lex, Idris2 says $idr"
