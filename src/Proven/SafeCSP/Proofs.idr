@@ -12,6 +12,7 @@ import Data.String
 import Data.List
 
 %default total
+%unbound_implicits off
 
 --------------------------------------------------------------------------------
 -- Unsafe Source Identification
@@ -101,4 +102,4 @@ addToEmptyPolicy _ = Refl
 public export
 addDirectivePreserves : (d : Directive) -> (p : CSPPolicy) ->
                         (addDirective d p).directives = d :: p.directives
-addDirectivePreserves _ _ = Refl
+addDirectivePreserves _ (MkCSPPolicy _) = Refl

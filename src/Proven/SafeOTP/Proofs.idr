@@ -7,11 +7,13 @@
 module Proven.SafeOTP.Proofs
 
 import Proven.SafeOTP
+import Data.So
 import Data.Nat
 import Data.String
 import Data.List
 
 %default total
+%unbound_implicits off
 
 --------------------------------------------------------------------------------
 -- Digit Divisor Properties
@@ -160,7 +162,10 @@ recommendedUsesSHA256 = Refl
 ||| Empty byte list is rejected as a secret (too short).
 public export
 emptySecretRejected : mkSecret [] = Nothing
-emptySecretRejected = Refl
+emptySecretRejected with (choose (length (the (List Nat) []) >= MinSecretBytes))
+  _ | Left prf = case prf of Oh impossible
+  _ | Right _ = Refl
+
 
 ||| Minimum secret length is 16 bytes (128 bits per RFC 4226).
 public export

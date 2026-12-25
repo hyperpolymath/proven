@@ -24,6 +24,7 @@ module Proven.SafeCapability.Proofs
 import Proven.SafeCapability
 
 %default total
+%unbound_implicits off
 
 --------------------------------------------------------------------------------
 -- Permission enum self-equality (5 constructors)
@@ -147,7 +148,7 @@ neverExpires now h r ps d = Refl
 public export
 makeNonDelegatableSetsFalse :
   (cap : Capability) -> (makeNonDelegatable cap).capDelegatable = False
-makeNonDelegatableSetsFalse _ = Refl
+makeNonDelegatableSetsFalse (MkCapability _ _ _ _ _) = Refl
 
 ||| DISCHARGED: `setExpiry t` sets `capExpiry = Just t`. `setExpiry`
 ||| is `public export` (SafeCapability.idr L176-177) — same record-
@@ -155,7 +156,7 @@ makeNonDelegatableSetsFalse _ = Refl
 public export
 setExpirySetsJust :
   (t : Nat) -> (cap : Capability) -> (setExpiry t cap).capExpiry = Just t
-setExpirySetsJust _ _ = Refl
+setExpirySetsJust _ (MkCapability _ _ _ _ _) = Refl
 
 --------------------------------------------------------------------------------
 -- Store base cases
@@ -194,17 +195,17 @@ adminHierarchyDef = Refl
 ||| A read-only membrane permits Read.
 public export
 readOnlyAllowsRead :
-  (obj : a) -> (accessPolicy (readOnlyMembrane obj)) Read = True
+  {0 a : Type} -> (obj : a) -> (accessPolicy (readOnlyMembrane obj)) Read = True
 readOnlyAllowsRead obj = Refl
 
 ||| A read-only membrane denies Write.
 public export
 readOnlyDeniesWrite :
-  (obj : a) -> (accessPolicy (readOnlyMembrane obj)) Write = False
+  {0 a : Type} -> (obj : a) -> (accessPolicy (readOnlyMembrane obj)) Write = False
 readOnlyDeniesWrite obj = Refl
 
 ||| A read-only membrane denies Admin.
 public export
 readOnlyDeniesAdmin :
-  (obj : a) -> (accessPolicy (readOnlyMembrane obj)) Admin = False
+  {0 a : Type} -> (obj : a) -> (accessPolicy (readOnlyMembrane obj)) Admin = False
 readOnlyDeniesAdmin obj = Refl

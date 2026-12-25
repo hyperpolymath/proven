@@ -12,6 +12,7 @@ import Data.List
 import Data.String
 
 %default total
+%unbound_implicits off
 
 --------------------------------------------------------------------------------
 -- Empty Permission Set Properties
@@ -48,10 +49,12 @@ singlePermLength : (name : String) -> length (singlePerm name).perms = 1
 singlePermLength _ = Refl
 
 ||| Singleton contains its own permission.
+||| Idris2 cannot see that a String equals itself, because String comparison is
+||| a primitive, so the caller supplies that one fact.
 public export
-singlePermContainsSelf : (name : String) ->
+singlePermContainsSelf : (name : String) -> (name == name) = True ->
                          hasPermission (singlePerm name) (MkPermission name) = True
-singlePermContainsSelf name = Refl
+singlePermContainsSelf name same = rewrite same in Refl
 
 --------------------------------------------------------------------------------
 -- Access Decision Properties
@@ -82,17 +85,30 @@ denyNotDenySoD Refl impossible
 -- Separation of Duty Properties
 --------------------------------------------------------------------------------
 
+||| Intersection with empty on the right is empty.
+intersectEmptyRight : (ps : List Permission) ->
+                      (intersectPerms (MkPermissionSet ps) emptyPerms).perms = []
+intersectEmptyRight [] = Refl
+intersectEmptyRight (_ :: ps) = intersectEmptyRight ps
+
 ||| Empty permission set never violates any SoD constraint.
 ||| The intersection of any set with empty gives empty perms on left side,
 ||| so hasA is False, and hasA && hasB = False.
 public export
 emptyNeverViolatesSoD : (sod : SoDConstraint) -> violatesSoD sod emptyPerms = False
-emptyNeverViolatesSoD sod = Refl
+emptyNeverViolatesSoD (MkSoD _ (MkPermissionSet a) _) =
+  rewrite intersectEmptyRight a in Refl
+
+||| If a test fails for every element, it fails for every list.
+anyOfNone : {0 a : Type} -> (p : a -> Bool) -> ((x : a) -> p x = False) ->
+            (xs : List a) -> any p xs = False
+anyOfNone p none [] = Refl
+anyOfNone p none (x :: xs) = rewrite none x in anyOfNone p none xs
 
 ||| checkAccessWithSoD on empty hierarchy always denies (never grants).
 public export
 emptyHierarchyWithSoDDenies : (constraints : List SoDConstraint) ->
                               (roleName : String) -> (perm : Permission) ->
                               checkAccessWithSoD (MkHierarchy []) constraints roleName perm = Deny
-emptyHierarchyWithSoDDenies [] _ _ = Refl
-emptyHierarchyWithSoDDenies (c :: cs) roleName perm = Refl
+emptyHierarchyWithSoDDenies constraints _ _ =
+  rewrite anyOfNone (\c => violatesSoD c emptyPerms) emptyNeverViolatesSoD constraints in Refl
