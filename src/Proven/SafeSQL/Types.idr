@@ -330,6 +330,10 @@ data Condition : Type where
   SubqueryCondition : String -> ParameterizedQuery -> Condition
   ||| Raw condition (trusted SQL)
   RawCondition : String -> List SQLValue -> Condition
+  ||| Membership test: column IN (value, ...)
+  InList : ColumnRef -> List SQLValue -> Condition
+  ||| Range test: column BETWEEN low AND high
+  Between : ColumnRef -> SQLValue -> SQLValue -> Condition
 
 ||| ORDER BY specification
 public export

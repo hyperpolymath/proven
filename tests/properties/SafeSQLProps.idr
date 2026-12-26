@@ -104,6 +104,12 @@ rendersAs : Result SQLError ParameterizedQuery -> String -> Bool
 rendersAs (Ok q) s = toSQL q == s
 rendersAs (Err _) _ = False
 
+||| The query renders as `s` and binds exactly `vals`, in order.
+private
+bindsAs : Result SQLError ParameterizedQuery -> String -> List SQLValue -> Bool
+bindsAs (Ok q) s vals = toSQL q == s && q.params == vals
+bindsAs (Err _) _ _ = False
+
 ||| Test runner for SQL properties
 export
 runSQLProperties : IO ()
@@ -178,14 +184,70 @@ runSQLProperties = do
   check "assertNoInjection flags UNION SELECT and a quote-comment payload"
     (isErr (assertNoInjection "1 UNION SELECT * FROM passwords") &&
      isErr (assertNoInjection "admin'--"))
-  -- Moved from the retired unit file; each reproduces a library defect
-  -- today and is a strict expected failure (see KnownDefects).
-  knownDefect SqlUpdateWhereLiteralCondition "safeUpdate renders WHERE id = placeholder"
-    (rendersAs (safeUpdate PostgreSQL "users" [("name", SQLText "Bob")] "id" (SQLInt 1))
-               "UPDATE \"users\" SET \"name\" = $1 WHERE \"id\" = $2")
-  knownDefect SqlDeleteWhereMissingColumn "safeDelete renders WHERE id = placeholder"
-    (rendersAs (safeDelete PostgreSQL "users" "id" (SQLInt 1))
-               "DELETE FROM \"users\" WHERE \"id\" = $1")
+  -- Builder placeholders: each condition gets as many placeholders as it
+  -- binds values, numbered after the ones before it, and the values are
+  -- bound in the same order.
+  check "safeUpdate renders WHERE id = placeholder after the SET placeholders"
+    (bindsAs (safeUpdate PostgreSQL "users" [("name", SQLText "Bob")] "id" (SQLInt 1))
+             "UPDATE \"users\" SET \"name\" = $1 WHERE \"id\" = $2" [SQLText "Bob", SQLInt 1])
+  check "safeDelete renders WHERE id = placeholder"
+    (bindsAs (safeDelete PostgreSQL "users" "id" (SQLInt 1))
+             "DELETE FROM \"users\" WHERE \"id\" = $1" [SQLInt 1])
+  check "safeUpdate with two SET columns numbers the key placeholder $3"
+    (bindsAs (safeUpdate PostgreSQL "users" [("name", SQLText "Bob"), ("age", SQLInt 30)]
+                         "id" (SQLInt 7))
+             "UPDATE \"users\" SET \"name\" = $1, \"age\" = $2 WHERE \"id\" = $3"
+             [SQLText "Bob", SQLInt 30, SQLInt 7])
+  check "safeDelete in SQLite and MSSQL uses that dialect's placeholder"
+    (rendersAs (safeDelete SQLite "users" "id" (SQLInt 1)) "DELETE FROM \"users\" WHERE \"id\" = ?1" &&
+     rendersAs (safeDelete MSSQL "users" "id" (SQLInt 1)) "DELETE FROM [users] WHERE [id] = @p1")
+  check "safeUpdate and safeDelete reject an invalid key column"
+    (isErr (safeUpdate PostgreSQL "users" [("name", SQLText "Bob")] "id; DROP" (SQLInt 1)) &&
+     isErr (safeDelete PostgreSQL "users" "id; DROP" (SQLInt 1)))
+  check "update with no SET columns is rejected"
+    (isErr (safeUpdate PostgreSQL "users" [] "id" (SQLInt 1)))
+  check "WHERE IS NULL takes no placeholder, so the next condition is $1"
+    (bindsAs (do qb <- selectFrom PostgreSQL "users"
+                 qb <- whereNull "deleted_at" qb
+                 qb <- whereEq "id" (SQLInt 1) qb
+                 build qb)
+             "SELECT * FROM \"users\" WHERE \"deleted_at\" IS NULL AND \"id\" = $1" [SQLInt 1])
+  check "WHERE IN renders one placeholder per value"
+    (bindsAs (do qb <- selectFrom PostgreSQL "users"
+                 qb <- whereIn "id" [SQLInt 1, SQLInt 2, SQLInt 3] qb
+                 build qb)
+             "SELECT * FROM \"users\" WHERE \"id\" IN ($1, $2, $3)" [SQLInt 1, SQLInt 2, SQLInt 3])
+  check "WHERE IN with no values is rejected"
+    (isErr (do qb <- selectFrom PostgreSQL "users"
+               qb <- whereIn "id" [] qb
+               build qb))
+  check "WHERE BETWEEN takes two placeholders and the next condition follows them"
+    (bindsAs (do qb <- selectFrom PostgreSQL "users"
+                 qb <- whereBetween "age" (SQLInt 18) (SQLInt 65) qb
+                 qb <- whereEq "active" (SQLBool True) qb
+                 build qb)
+             "SELECT * FROM \"users\" WHERE \"age\" BETWEEN $1 AND $2 AND \"active\" = $3"
+             [SQLInt 18, SQLInt 65, SQLBool True])
+  check "HAVING renders its condition after WHERE, whatever order the calls came in"
+    (bindsAs (do qb <- selectColumnsFrom PostgreSQL ["team"] "users"
+                 qb <- having "COUNT(*)" Gt (SQLInt 5) qb
+                 qb <- whereEq "active" (SQLBool True) qb
+                 qb <- groupBy ["team"] qb
+                 build qb)
+             "SELECT \"team\" FROM \"users\" WHERE \"active\" = $1 GROUP BY \"team\" HAVING COUNT(*) > $2"
+             [SQLBool True, SQLInt 5])
+  check "delete with an OR condition parenthesises it and binds both values"
+    (bindsAs (do a <- col "id"
+                 b <- col "owner"
+                 delete "users" ({ whereConditions := [Combine Or (Compare a Eq' (SQLInt 1))
+                                                                  (Compare b Eq' (SQLInt 2))] }
+                                 (newBuilder PostgreSQL)))
+             "DELETE FROM \"users\" WHERE (\"id\" = $1 OR \"owner\" = $2)" [SQLInt 1, SQLInt 2])
+  check "delete with a subquery condition is rejected instead of matching every row"
+    (isErr (delete "users" ({ whereConditions := [SubqueryCondition "EXISTS" (emptyQuery PostgreSQL)] }
+                            (newBuilder PostgreSQL))))
+  -- Moved from the retired unit file; reproduces a library defect today and
+  -- is a strict expected failure (see KnownDefects).
   knownDefect SqlValidateRejectsOwnQueries
     "validate accepts a safeInsert query and a parameterised SELECT"
     (isOk (safeInsert PostgreSQL "users" [("name", SQLText "Alice")] >>= validate) &&
