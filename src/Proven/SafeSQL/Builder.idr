@@ -276,7 +276,7 @@ public export
 whereIn : String -> List SQLValue -> QueryBuilder -> Result SQLError QueryBuilder
 whereIn colName vals qb = do
   c <- col colName
-  Ok ({ whereConditions := qb.whereConditions ++ [RawCondition (colName ++ " IN") vals]
+  Ok ({ whereConditions := qb.whereConditions ++ [InList c vals]
       , params := qb.params ++ vals } qb)
 
 ||| Add a WHERE BETWEEN condition
@@ -284,7 +284,7 @@ public export
 whereBetween : String -> SQLValue -> SQLValue -> QueryBuilder -> Result SQLError QueryBuilder
 whereBetween colName low high qb = do
   c <- col colName
-  Ok ({ whereConditions := qb.whereConditions ++ [RawCondition (colName ++ " BETWEEN") [low, high]]
+  Ok ({ whereConditions := qb.whereConditions ++ [Between c low high]
       , params := qb.params ++ [low, high] } qb)
 
 --------------------------------------------------------------------------------
@@ -390,28 +390,197 @@ insertMany tableName colNames rows dialect = do
   Ok (MkQuery [Literal sql] allVals [] dialect)
 
 --------------------------------------------------------------------------------
+-- Condition Rendering
+--------------------------------------------------------------------------------
+
+||| Render a column reference inside a condition (aliases are not rendered).
+renderCondColumn : SQLDialect -> ColumnRef -> String
+renderCondColumn d cref =
+  case cref.tableName of
+    Just t => quoteIdentifier d t ++ "." ++ quoteIdentifier d cref.columnName
+    Nothing => quoteIdentifier d cref.columnName
+
+||| `count` consecutive placeholders, the first numbered `start`.
+placeholders : SQLDialect -> (start : Nat) -> (count : Nat) -> List String
+placeholders _ _ Z = []
+placeholders d start (S k) = paramPlaceholder d start :: placeholders d (S start) k
+
+||| Operators that compare two operands (so not IS NULL, IS NOT NULL, IN, NOT IN).
+binaryOp : CompareOp -> Bool
+binaryOp IsNull' = False
+binaryOp IsNotNull = False
+binaryOp In' = False
+binaryOp NotIn = False
+binaryOp _ = True
+
+||| Render one condition with its placeholders numbered from `next`.
+|||
+||| Returns the SQL text, the values for its placeholders in placeholder order,
+||| and the next free placeholder index. The values come from the condition
+||| itself, so each placeholder has exactly one value and the two cannot drift
+||| apart, whatever order the builder calls were made in.
+export
+renderCondition : SQLDialect -> (next : Nat) -> Condition ->
+                  Result SQLError (String, List SQLValue, Nat)
+renderCondition d next (Compare c IsNull' _) =
+  Ok (renderCondColumn d c ++ " IS NULL", [], next)
+renderCondition d next (Compare c IsNotNull _) =
+  Ok (renderCondColumn d c ++ " IS NOT NULL", [], next)
+renderCondition d next (Compare c In' v) =
+  Ok (renderCondColumn d c ++ " IN (" ++ paramPlaceholder d next ++ ")", [v], S next)
+renderCondition d next (Compare c NotIn v) =
+  Ok (renderCondColumn d c ++ " NOT IN (" ++ paramPlaceholder d next ++ ")", [v], S next)
+renderCondition d next (Compare c op v) =
+  Ok (renderCondColumn d c ++ " " ++ show op ++ " " ++ paramPlaceholder d next, [v], S next)
+renderCondition d next (CompareColumns a op b) =
+  if binaryOp op
+    then Ok (renderCondColumn d a ++ " " ++ show op ++ " " ++ renderCondColumn d b, [], next)
+    else Err (InvalidQuery ("Operator " ++ show op ++ " cannot compare two columns"))
+renderCondition d next (Combine op l r) = do
+  (ls, lv, n1) <- renderCondition d next l
+  (rs, rv, n2) <- renderCondition d n1 r
+  Ok ("(" ++ ls ++ " " ++ show op ++ " " ++ rs ++ ")", lv ++ rv, n2)
+renderCondition d next (Not c) = do
+  (s, vs, n) <- renderCondition d next c
+  Ok ("NOT (" ++ s ++ ")", vs, n)
+renderCondition _ _ (SubqueryCondition _ _) =
+  Err (InvalidQuery "Subquery conditions are not supported by the query builder")
+renderCondition d next (RawCondition expr []) = Ok (expr, [], next)
+renderCondition d next (RawCondition expr vals) =
+  Ok (expr ++ " " ++ joinBy ", " (placeholders d next (length vals)), vals, next + length vals)
+renderCondition _ _ (InList _ []) = Err (InvalidQuery "IN needs at least one value")
+renderCondition d next (InList c vals) =
+  Ok (renderCondColumn d c ++ " IN (" ++ joinBy ", " (placeholders d next (length vals)) ++ ")",
+      vals, next + length vals)
+renderCondition d next (Between c low high) =
+  Ok (renderCondColumn d c ++ " BETWEEN " ++ paramPlaceholder d next ++
+      " AND " ++ paramPlaceholder d (S next), [low, high], S (S next))
+
+||| Render a list of conditions in order, numbering placeholders from `next`.
+export
+renderConditions : SQLDialect -> (next : Nat) -> List Condition ->
+                   Result SQLError (List String, List SQLValue, Nat)
+renderConditions _ next [] = Ok ([], [], next)
+renderConditions d next (c :: cs) = do
+  (s, vs, n1) <- renderCondition d next c
+  (ss, vss, n2) <- renderConditions d n1 cs
+  Ok (s :: ss, vs ++ vss, n2)
+
+--------------------------------------------------------------------------------
+-- Placeholder bookkeeping
+--------------------------------------------------------------------------------
+
+||| A successful bind of Result came from a successful first step.
+okBind : {x : Result e a} -> {0 f : a -> Result e b} -> (x >>= f) = Ok y ->
+         (v : a ** (x = Ok v, f v = Ok y))
+okBind {x = Ok v} prf = (v ** (Refl, prf))
+okBind {x = Err _} Refl impossible
+
+okInjective : Ok {e} a = Ok b -> a = b
+okInjective Refl = Refl
+
+||| Length of an append is the sum of the lengths.
+lengthAppend : (xs, ys : List a) -> length (xs ++ ys) = length xs + length ys
+lengthAppend [] ys = Refl
+lengthAppend (x :: xs) ys = cong S (lengthAppend xs ys)
+
+||| Two steps that each advance the index by the values they bind advance it
+||| by all of those values together.
+advanceTwice : (n : Nat) -> (lv, rv : List SQLValue) ->
+               n1 = n + length lv -> n2 = n1 + length rv ->
+               n2 = n + length (lv ++ rv)
+advanceTwice n lv rv h1 h2 =
+  rewrite lengthAppend lv rv in
+  rewrite plusAssociative n (length lv) (length rv) in
+  rewrite sym h1 in h2
+
+||| renderCondition numbers its placeholders without gaps or reuse: the next
+||| free index is the start index plus the number of values it bound. This is
+||| about the index bookkeeping only; the property tests check the rendered
+||| text.
+export
+renderConditionAdvances : (d : SQLDialect) -> (n : Nat) -> (c : Condition) ->
+  {0 s : String} -> {vs : List SQLValue} -> {m : Nat} ->
+  renderCondition d n c = Ok (s, vs, m) -> m = n + length vs
+renderConditionAdvances d n (Compare c IsNull' _) Refl = sym (plusZeroRightNeutral n)
+renderConditionAdvances d n (Compare c IsNotNull _) Refl = sym (plusZeroRightNeutral n)
+renderConditionAdvances d n (Compare c In' v) Refl = plusCommutative 1 n
+renderConditionAdvances d n (Compare c NotIn v) Refl = plusCommutative 1 n
+renderConditionAdvances d n (Compare c Eq' v) Refl = plusCommutative 1 n
+renderConditionAdvances d n (Compare c NotEq v) Refl = plusCommutative 1 n
+renderConditionAdvances d n (Compare c Lt v) Refl = plusCommutative 1 n
+renderConditionAdvances d n (Compare c LtEq v) Refl = plusCommutative 1 n
+renderConditionAdvances d n (Compare c Gt v) Refl = plusCommutative 1 n
+renderConditionAdvances d n (Compare c GtEq v) Refl = plusCommutative 1 n
+renderConditionAdvances d n (Compare c Like' v) Refl = plusCommutative 1 n
+renderConditionAdvances d n (Compare c NotLike v) Refl = plusCommutative 1 n
+renderConditionAdvances d n (Compare c ILike v) Refl = plusCommutative 1 n
+renderConditionAdvances d n (CompareColumns a op b) prf with (binaryOp op)
+  renderConditionAdvances d n (CompareColumns a op b) Refl | True = sym (plusZeroRightNeutral n)
+  renderConditionAdvances d n (CompareColumns a op b) Refl | False impossible
+renderConditionAdvances d n (Combine op l r) prf with (okBind prf)
+  _ | ((ls, lv, n1) ** (pl, rest)) with (okBind rest)
+    _ | ((rs, rv, n2) ** (pr, fin)) =
+      let tup = okInjective fin
+          eVs : (lv ++ rv = vs) = cong (\t => fst (snd t)) tup
+          eM : (n2 = m) = cong (\t => snd (snd t)) tup
+      in rewrite sym eVs in rewrite sym eM in
+         advanceTwice n lv rv (renderConditionAdvances d n l pl)
+                              (renderConditionAdvances d n1 r pr)
+renderConditionAdvances d n (Not c) prf with (okBind prf)
+  _ | ((cs, cv, n1) ** (pc, fin)) =
+      let tup = okInjective fin
+          eVs : (cv = vs) = cong (\t => fst (snd t)) tup
+          eM : (n1 = m) = cong (\t => snd (snd t)) tup
+      in rewrite sym eVs in rewrite sym eM in renderConditionAdvances d n c pc
+renderConditionAdvances d n (SubqueryCondition _ _) Refl impossible
+renderConditionAdvances d n (RawCondition expr []) Refl = sym (plusZeroRightNeutral n)
+renderConditionAdvances d n (RawCondition expr (v :: rest)) Refl = Refl
+renderConditionAdvances d n (InList _ []) Refl impossible
+renderConditionAdvances d n (InList c (v :: rest)) Refl = Refl
+renderConditionAdvances d n (Between c low high) Refl = plusCommutative 2 n
+
+||| The same holds for a list of conditions, so the WHERE placeholders of an
+||| UPDATE start after its SET placeholders and end at the last bound value.
+export
+renderConditionsAdvances : (d : SQLDialect) -> (n : Nat) -> (cs : List Condition) ->
+  {0 ss : List String} -> {vs : List SQLValue} -> {m : Nat} ->
+  renderConditions d n cs = Ok (ss, vs, m) -> m = n + length vs
+renderConditionsAdvances d n [] Refl = sym (plusZeroRightNeutral n)
+renderConditionsAdvances d n (c :: cs) prf with (okBind prf)
+  _ | ((s1, v1, n1) ** (p1, rest)) with (okBind rest)
+    _ | ((ss2, v2, n2) ** (p2, fin)) =
+      let tup = okInjective fin
+          eVs : (v1 ++ v2 = vs) = cong (\t => fst (snd t)) tup
+          eM : (n2 = m) = cong (\t => snd (snd t)) tup
+      in rewrite sym eVs in rewrite sym eM in
+         advanceTwice n v1 v2 (renderConditionAdvances d n c p1)
+                              (renderConditionsAdvances d n1 cs p2)
+
+||| " <keyword> c1 AND c2 ...", or "" when there are no conditions.
+clause : String -> List String -> String
+clause _ [] = ""
+clause keyword conds = " " ++ keyword ++ " " ++ joinBy " AND " conds
+
+--------------------------------------------------------------------------------
 -- UPDATE Builder
 --------------------------------------------------------------------------------
 
-||| Build an UPDATE statement
+||| Build an UPDATE statement. The SET values take the first placeholders and
+||| the WHERE conditions the ones after them.
 public export
 update : String -> List (String, SQLValue) -> QueryBuilder -> Result SQLError ParameterizedQuery
+update _ [] _ = Err (InvalidQuery "UPDATE needs at least one column to set")
 update tableName setCols qb = do
   tbl <- maybeToResult (InvalidIdentifier tableName "Invalid table name") (mkIdentifier tableName)
   cols <- traverse (\(n, _) => maybeToResult (InvalidIdentifier n "Invalid column") (mkIdentifier n)) setCols
   let setVals = map snd setCols
-      startIdx = length setVals
-      setParts = zipWith (\c, i => quoteIdentifier qb.dialect c ++ " = " ++ paramPlaceholder qb.dialect i)
-                         cols [0 .. minus (length cols) 1]
-      whereClause = if null qb.whereConditions then "" else " WHERE " ++ renderConditions qb startIdx
-      sql = "UPDATE " ++ quoteIdentifier qb.dialect tbl ++
-            " SET " ++ joinBy ", " setParts ++ whereClause
-  Ok (MkQuery [Literal sql] (setVals ++ qb.params) qb.namedParams qb.dialect)
-  where
-    renderConditions : QueryBuilder -> Nat -> String
-    renderConditions builder startIdx =
-      -- Simplified: just use placeholders for conditions
-      joinBy " AND " (map (\_ => "condition") builder.whereConditions)
+      setParts = zipWith (\c, p => quoteIdentifier qb.dialect c ++ " = " ++ p)
+                         cols (placeholders qb.dialect 0 (length setVals))
+  (conds, whereVals, _) <- renderConditions qb.dialect (length setVals) qb.whereConditions
+  let sql = "UPDATE " ++ quoteIdentifier qb.dialect tbl ++
+            " SET " ++ joinBy ", " setParts ++ clause "WHERE" conds
+  Ok (MkQuery [Literal sql] (setVals ++ whereVals) qb.namedParams qb.dialect)
 
 --------------------------------------------------------------------------------
 -- DELETE Builder
@@ -422,14 +591,9 @@ public export
 delete : String -> QueryBuilder -> Result SQLError ParameterizedQuery
 delete tableName qb = do
   tbl <- maybeToResult (InvalidIdentifier tableName "Invalid table name") (mkIdentifier tableName)
-  let whereClause = if null qb.whereConditions then "" else " WHERE " ++ renderWhereSimple qb
-      sql = "DELETE FROM " ++ quoteIdentifier qb.dialect tbl ++ whereClause
-  Ok (MkQuery [Literal sql] qb.params qb.namedParams qb.dialect)
-  where
-    renderWhereSimple : QueryBuilder -> String
-    renderWhereSimple builder =
-      joinBy " AND " (zipWith (\_, i => paramPlaceholder builder.dialect i)
-                           builder.whereConditions [0 .. minus (length builder.whereConditions) 1])
+  (conds, whereVals, _) <- renderConditions qb.dialect 0 qb.whereConditions
+  let sql = "DELETE FROM " ++ quoteIdentifier qb.dialect tbl ++ clause "WHERE" conds
+  Ok (MkQuery [Literal sql] whereVals qb.namedParams qb.dialect)
 
 --------------------------------------------------------------------------------
 -- Build SELECT Query
@@ -448,45 +612,27 @@ renderColRef d (Right cref) =
                 Nothing => ""
   in tbl ++ name ++ alias
 
-||| Build the final SELECT query
+||| Build the final SELECT query. WHERE placeholders come first, then HAVING.
 public export
 build : QueryBuilder -> Result SQLError ParameterizedQuery
 build qb =
   case qb.fromTable of
     Nothing => Err (InvalidQuery "No FROM table specified")
-    Just tbl =>
+    Just tbl => do
+      (whereConds, whereVals, afterWhere) <- renderConditions qb.dialect 0 qb.whereConditions
+      (havingConds, havingVals, _) <- renderConditions qb.dialect afterWhere qb.havingConditions
       let selectPart = if null qb.selectCols
                          then "SELECT *"
                          else "SELECT " ++ joinBy ", " (map (renderColRef qb.dialect) qb.selectCols)
           fromPart = " FROM " ++ renderTableRef qb.dialect tbl
           joinPart = if null qb.joins then "" else " " ++ joinBy " " qb.joins
-          wherePart = if null qb.whereConditions then "" else renderWhere qb
           groupPart = if null qb.groupByCols then "" else renderGroupBy qb
-          havingPart = if null qb.havingConditions then "" else " HAVING ..."
           orderPart = if null qb.orderByCols then "" else renderOrderBy qb
           limitPart = renderLimit qb
-          sql = selectPart ++ fromPart ++ joinPart ++ wherePart ++
-                groupPart ++ havingPart ++ orderPart ++ limitPart
-      in Ok (MkQuery [Literal sql] qb.params qb.namedParams qb.dialect)
+          sql = selectPart ++ fromPart ++ joinPart ++ clause "WHERE" whereConds ++
+                groupPart ++ clause "HAVING" havingConds ++ orderPart ++ limitPart
+      Ok (MkQuery [Literal sql] (whereVals ++ havingVals) qb.namedParams qb.dialect)
   where
-    renderCond : SQLDialect -> Condition -> Nat -> String
-    renderCond d (Compare cref op _) idx =
-      let colStr = case cref.tableName of
-                     Just t => quoteIdentifier d t ++ "." ++ quoteIdentifier d cref.columnName
-                     Nothing => quoteIdentifier d cref.columnName
-      in case op of
-           IsNull' => colStr ++ " IS NULL"
-           IsNotNull => colStr ++ " IS NOT NULL"
-           _ => colStr ++ " " ++ show op ++ " " ++ paramPlaceholder d idx
-    renderCond d (RawCondition expr _) idx = expr ++ " " ++ paramPlaceholder d idx
-    renderCond _ _ _ = "TRUE"
-
-    renderWhere : QueryBuilder -> String
-    renderWhere builder =
-      let conditions = zipWith (\c, i => renderCond builder.dialect c i)
-                               builder.whereConditions [0 .. minus (length builder.whereConditions) 1]
-      in " WHERE " ++ joinBy " AND " conditions
-
     renderGroupBy : QueryBuilder -> String
     renderGroupBy builder =
       let cols = map (\c => quoteIdentifier builder.dialect c.columnName) builder.groupByCols

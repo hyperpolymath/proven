@@ -63,12 +63,6 @@ data KnownDefect
   | ||| Proven.SafeRegex split ends at the first position without a match
     ||| instead of advancing: splitting "a,b,c" on "," gives ["a,b,c"].
     RegexSplitStopsAtFirstMiss
-  | ||| Proven.SafeSQL.Builder.safeUpdate emits the literal word `condition`
-    ||| after WHERE instead of the key column and its placeholder.
-    SqlUpdateWhereLiteralCondition
-  | ||| Proven.SafeSQL.Builder.safeDelete emits `WHERE $1`, with no column or
-    ||| operator.
-    SqlDeleteWhereMissingColumn
   | ||| Proven.SafeSQL.validate runs the user-input heuristic over the query's
     ||| own SQL (double quotes, `*`, INSERT/UPDATE/DELETE count as dangerous),
     ||| so it rejects queries the library itself builds.
@@ -90,8 +84,6 @@ defectId PasswordLeetSpeakUndetected = "password-leetspeak-undetected"
 defectId PasswordShortSequenceUndetected = "password-short-sequence-undetected"
 defectId RegexNoBacktracking = "regex-no-backtracking"
 defectId RegexSplitStopsAtFirstMiss = "regex-split-stops-at-first-miss"
-defectId SqlUpdateWhereLiteralCondition = "sql-update-where-literal-condition"
-defectId SqlDeleteWhereMissingColumn = "sql-delete-where-missing-column"
 defectId SqlValidateRejectsOwnQueries = "sql-validate-rejects-own-queries"
 defectId StringToBytesTruncatesCodePoints = "string-to-bytes-truncates-code-points"
 
@@ -102,8 +94,7 @@ allKnownDefects = [TomlParserStub, YamlBlockCollectionsRejected, XmlDoctypeUnpar
                    CurrencyFormatIgnoresPrecision, CurrencyAllocateDropsRemainder,
                    PasswordCommonRatedFair, PasswordLeetSpeakUndetected,
                    PasswordShortSequenceUndetected, RegexNoBacktracking,
-                   RegexSplitStopsAtFirstMiss, SqlUpdateWhereLiteralCondition,
-                   SqlDeleteWhereMissingColumn, SqlValidateRejectsOwnQueries,
+                   RegexSplitStopsAtFirstMiss, SqlValidateRejectsOwnQueries,
                    StringToBytesTruncatesCodePoints]
 
 ||| Strict expected failure; see the module documentation.
