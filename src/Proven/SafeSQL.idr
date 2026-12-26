@@ -58,12 +58,12 @@ sqlNamed dialect template vals = MkQuery [Literal template] [] vals dialect
 
 ||| Start a SELECT query builder
 public export
-selectFrom : SQLDialect -> String -> Result SQLError QueryBuilder
+selectFrom : SQLDialect -> String -> Result SQLError (QueryBuilder Checked)
 selectFrom dialect tableName = from tableName (selectAll (newBuilder dialect))
 
 ||| Start a SELECT with specific columns
 public export
-selectColumnsFrom : SQLDialect -> List String -> String -> Result SQLError QueryBuilder
+selectColumnsFrom : SQLDialect -> List String -> String -> Result SQLError (QueryBuilder Checked)
 selectColumnsFrom dialect cols tableName = do
   qb <- select cols (newBuilder dialect)
   from tableName qb
@@ -74,7 +74,7 @@ selectColumnsFrom dialect cols tableName = do
 
 ||| Safe INSERT - validates all inputs
 public export
-safeInsert : SQLDialect -> String -> List (String, SQLValue) -> Result SQLError ParameterizedQuery
+safeInsert : SQLDialect -> String -> List (String, SQLValue) -> Result SQLError (Query Checked)
 safeInsert dialect tableName colVals = do
   -- Validate no injection in column names
   _ <- traverse (\(n, _) => assertValidIdentifier n) colVals
@@ -93,7 +93,7 @@ safeInsert dialect tableName colVals = do
 ||| Safe UPDATE - requires WHERE clause for safety
 public export
 safeUpdate : SQLDialect -> String -> List (String, SQLValue) ->
-             String -> SQLValue -> Result SQLError ParameterizedQuery
+             String -> SQLValue -> Result SQLError (Query Checked)
 safeUpdate dialect tableName setCols whereCol whereVal = do
   -- Build WHERE condition
   qb <- whereEq whereCol whereVal (newBuilder dialect)
@@ -102,14 +102,14 @@ safeUpdate dialect tableName setCols whereCol whereVal = do
 
 ||| Safe DELETE - requires WHERE clause for safety
 public export
-safeDelete : SQLDialect -> String -> String -> SQLValue -> Result SQLError ParameterizedQuery
+safeDelete : SQLDialect -> String -> String -> SQLValue -> Result SQLError (Query Checked)
 safeDelete dialect tableName whereCol whereVal = do
   qb <- whereEq whereCol whereVal (newBuilder dialect)
   delete tableName qb
 
 ||| Safe SELECT by ID
 public export
-selectById : SQLDialect -> String -> String -> SQLValue -> Result SQLError ParameterizedQuery
+selectById : SQLDialect -> String -> String -> SQLValue -> Result SQLError (Query Checked)
 selectById dialect tableName idCol idVal = do
   qb <- selectFrom dialect tableName
   qb' <- whereEq idCol idVal qb
@@ -118,13 +118,13 @@ selectById dialect tableName idCol idVal = do
 ||| Safe SELECT with multiple conditions
 public export
 selectWhere : SQLDialect -> String -> List (String, CompareOp, SQLValue) ->
-              Result SQLError ParameterizedQuery
+              Result SQLError (Query Checked)
 selectWhere dialect tableName conditions = do
   qb <- selectFrom dialect tableName
   qb' <- foldlM applyCondition qb conditions
   build qb'
   where
-    applyCondition : QueryBuilder -> (String, CompareOp, SQLValue) -> Result SQLError QueryBuilder
+    applyCondition : QueryBuilder Checked -> (String, CompareOp, SQLValue) -> Result SQLError (QueryBuilder Checked)
     applyCondition builder (col, Eq', val) = whereEq col val builder
     applyCondition builder (col, NotEq, val) = whereNotEq col val builder
     applyCondition builder (col, Lt, val) = whereLt col val builder
@@ -172,6 +172,21 @@ validate q =
   else do
     _ <- validateParams q
     _ <- validateQuerySafety q
+    Ok q
+
+||| Validate a query the builder made from checked parts only. Its SQL text
+||| was made by the library, so the user-input text heuristic is not run on
+||| it; length and parameter checks still apply.
+public export
+validateBuilt : Query Checked -> Result SQLError ParameterizedQuery
+validateBuilt b =
+  let q = query b in
+  if length (unpack (toSQL q)) > maxQueryLength
+    then Err (InvalidQuery "Query exceeds maximum length")
+  else if length q.params > maxParamCount
+    then Err (InvalidQuery "Query exceeds maximum parameter count")
+  else do
+    _ <- validateParams q
     Ok q
 
 ||| Validate strictly (rejects SQLRaw)
@@ -245,41 +260,12 @@ timestamp = SQLTimestamp
 
 ||| Count rows in a table
 public export
-countAll : SQLDialect -> String -> Result SQLError ParameterizedQuery
-countAll dialect tableName = do
-  tbl <- maybeToResult (InvalidIdentifier tableName "Invalid table name") (mkIdentifier tableName)
-  let q = MkQuery [Literal ("SELECT COUNT(*) FROM " ++ quoteIdentifier dialect tbl)] [] [] dialect
-  Ok q
-
-||| Count rows with condition
-public export
-countWhere : SQLDialect -> String -> String -> SQLValue -> Result SQLError ParameterizedQuery
-countWhere dialect tableName col val = do
-  tbl <- maybeToResult (InvalidIdentifier tableName "Invalid table name") (mkIdentifier tableName)
-  c <- maybeToResult (InvalidIdentifier col "Invalid column name") (mkIdentifier col)
-  let q = MkQuery
-            [Literal ("SELECT COUNT(*) FROM " ++ quoteIdentifier dialect tbl ++
-                      " WHERE " ++ quoteIdentifier dialect c ++ " = " ++
-                      paramPlaceholder dialect 0)]
-            [val] [] dialect
-  Ok q
-
-||| Check if a record exists
-public export
-exists : SQLDialect -> String -> String -> SQLValue -> Result SQLError ParameterizedQuery
-exists dialect tableName col val = do
-  tbl <- maybeToResult (InvalidIdentifier tableName "Invalid table name") (mkIdentifier tableName)
-  c <- maybeToResult (InvalidIdentifier col "Invalid column name") (mkIdentifier col)
-  let q = MkQuery
-            [Literal ("SELECT EXISTS(SELECT 1 FROM " ++ quoteIdentifier dialect tbl ++
-                      " WHERE " ++ quoteIdentifier dialect c ++ " = " ++
-                      paramPlaceholder dialect 0 ++ ")")]
-            [val] [] dialect
-  Ok q
+countAll : SQLDialect -> String -> Result SQLError (Query Checked)
+countAll = countRows
 
 ||| Find by unique field (returns single row or none)
 public export
-findBy : SQLDialect -> String -> String -> SQLValue -> Result SQLError ParameterizedQuery
+findBy : SQLDialect -> String -> String -> SQLValue -> Result SQLError (Query Checked)
 findBy dialect tableName col val = do
   qb <- selectFrom dialect tableName
   qb' <- whereEq col val qb
@@ -287,109 +273,18 @@ findBy dialect tableName col val = do
 
 ||| Find all with pagination
 public export
-findAllPaginated : SQLDialect -> String -> Nat -> Nat -> Result SQLError ParameterizedQuery
+findAllPaginated : SQLDialect -> String -> Nat -> Nat -> Result SQLError (Query Checked)
 findAllPaginated dialect tableName pageNum pageSize = do
   qb <- selectFrom dialect tableName
   build (paginate pageNum pageSize qb)
 
 ||| Search with LIKE pattern
 public export
-searchLike : SQLDialect -> String -> String -> String -> Result SQLError ParameterizedQuery
+searchLike : SQLDialect -> String -> String -> String -> Result SQLError (Query Checked)
 searchLike dialect tableName col pattern = do
   qb <- selectFrom dialect tableName
   qb' <- whereLike col pattern qb
   build qb'
-
---------------------------------------------------------------------------------
--- Upsert Patterns (Dialect-Specific)
---------------------------------------------------------------------------------
-
-||| UPSERT (INSERT ... ON CONFLICT) for PostgreSQL
-public export
-upsertPostgres : String -> List String -> List (String, SQLValue) ->
-                 Result SQLError ParameterizedQuery
-upsertPostgres tableName conflictCols colVals = do
-  tbl <- maybeToResult (InvalidIdentifier tableName "Invalid table name") (mkIdentifier tableName)
-  cols <- traverse (\(n, _) => maybeToResult (InvalidIdentifier n "Invalid column") (mkIdentifier n)) colVals
-  conflicts <- traverse (\n => maybeToResult (InvalidIdentifier n "Invalid conflict column") (mkIdentifier n)) conflictCols
-
-  let quotedCols = map (quoteIdentifier PostgreSQL) cols
-      quotedConflicts = map (quoteIdentifier PostgreSQL) conflicts
-      paramCount = length colVals
-      placeholders = map (paramPlaceholder PostgreSQL) [0 .. minus paramCount 1]
-      -- UPDATE SET clause for non-conflict columns
-      updateCols = filter (\c => not (identifierName c `elem` conflictCols)) cols
-      updateParts = zipWith (\c, i => quoteIdentifier PostgreSQL c ++ " = EXCLUDED." ++ quoteIdentifier PostgreSQL c)
-                            updateCols [0 .. minus (length updateCols) 1]
-      updateClause = if null updateParts then "DO NOTHING" else "DO UPDATE SET " ++ joinBy ", " updateParts
-
-      q = "INSERT INTO " ++ quoteIdentifier PostgreSQL tbl ++
-          " (" ++ joinBy ", " quotedCols ++ ") VALUES (" ++
-          joinBy ", " placeholders ++ ") ON CONFLICT (" ++
-          joinBy ", " quotedConflicts ++ ") " ++ updateClause
-
-      vals = map snd colVals
-  Ok (MkQuery [Literal q] vals [] PostgreSQL)
-
-||| UPSERT (INSERT ... ON DUPLICATE KEY) for MySQL
-public export
-upsertMySQL : String -> List (String, SQLValue) -> Result SQLError ParameterizedQuery
-upsertMySQL tableName colVals = do
-  tbl <- maybeToResult (InvalidIdentifier tableName "Invalid table name") (mkIdentifier tableName)
-  cols <- traverse (\(n, _) => maybeToResult (InvalidIdentifier n "Invalid column") (mkIdentifier n)) colVals
-
-  let quotedCols = map (quoteIdentifier MySQL) cols
-      paramCount = length colVals
-      placeholders = map (paramPlaceholder MySQL) [0 .. minus paramCount 1]
-      updateParts = map (\c => quoteIdentifier MySQL c ++ " = VALUES(" ++ quoteIdentifier MySQL c ++ ")") cols
-
-      q = "INSERT INTO " ++ quoteIdentifier MySQL tbl ++
-          " (" ++ joinBy ", " quotedCols ++ ") VALUES (" ++
-          joinBy ", " placeholders ++ ") ON DUPLICATE KEY UPDATE " ++
-          joinBy ", " updateParts
-
-      vals = map snd colVals
-  Ok (MkQuery [Literal q] vals [] MySQL)
-
---------------------------------------------------------------------------------
--- Transaction Helpers (Query Construction Only)
---------------------------------------------------------------------------------
-
-||| Begin transaction query
-public export
-beginTransaction : SQLDialect -> ParameterizedQuery
-beginTransaction dialect =
-  case dialect of
-    MSSQL => MkQuery [Literal "BEGIN TRANSACTION"] [] [] dialect
-    _ => MkQuery [Literal "BEGIN"] [] [] dialect
-
-||| Commit transaction query
-public export
-commitTransaction : SQLDialect -> ParameterizedQuery
-commitTransaction dialect = MkQuery [Literal "COMMIT"] [] [] dialect
-
-||| Rollback transaction query
-public export
-rollbackTransaction : SQLDialect -> ParameterizedQuery
-rollbackTransaction dialect = MkQuery [Literal "ROLLBACK"] [] [] dialect
-
-||| Savepoint query
-public export
-savepoint : SQLDialect -> String -> Result SQLError ParameterizedQuery
-savepoint dialect name = do
-  ident <- maybeToResult (InvalidIdentifier name "Invalid savepoint name") (mkIdentifier name)
-  case dialect of
-    MSSQL => Ok (MkQuery [Literal ("SAVE TRANSACTION " ++ identifierName ident)] [] [] dialect)
-    _ => Ok (MkQuery [Literal ("SAVEPOINT " ++ identifierName ident)] [] [] dialect)
-
-||| Rollback to savepoint query
-public export
-rollbackToSavepoint : SQLDialect -> String -> Result SQLError ParameterizedQuery
-rollbackToSavepoint dialect name = do
-  ident <- maybeToResult (InvalidIdentifier name "Invalid savepoint name") (mkIdentifier name)
-  case dialect of
-    MSSQL => Ok (MkQuery [Literal ("ROLLBACK TRANSACTION " ++ identifierName ident)] [] [] dialect)
-    _ => Ok (MkQuery [Literal ("ROLLBACK TO SAVEPOINT " ++ identifierName ident)] [] [] dialect)
 
 --------------------------------------------------------------------------------
 -- Safety Information

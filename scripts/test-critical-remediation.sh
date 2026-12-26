@@ -47,7 +47,9 @@ for fixture in "$repo_root"/tests/remediation/negative/*.idr; do
     exit 1
   fi
   # Reject type/constructor mismatches, not a missing compiler/import/syntax error.
-  if ! grep -Eq "Mismatch between:|Can't solve constraint between:" "$scratch/negative.log"; then
+  # The SQL builder's private constructors count too: their privacy is what
+  # stops callers forging a Checked query.
+  if ! grep -Eq "Mismatch between:|Can't solve constraint between:|Name Proven\.SafeSQL\.Builder\.(MkQueryBuilder|MkBuilt|retag) is private\." "$scratch/negative.log"; then
     cat "$scratch/negative.log" >&2
     echo "FAIL: unexpected negative-test diagnostic: $name" >&2
     exit 1

@@ -18,7 +18,7 @@ import Data.String
 --------------------------------------------------------------------------------
 
 ||| Create a column reference
-public export
+export
 col : String -> Result SQLError ColumnRef
 col name =
   case mkIdentifier name of
@@ -26,7 +26,7 @@ col name =
     Nothing => Err (InvalidIdentifier name "Invalid column name")
 
 ||| Create a qualified column reference (table.column)
-public export
+export
 qualCol : String -> String -> Result SQLError ColumnRef
 qualCol tableName colName = do
   tbl <- maybeToResult (InvalidIdentifier tableName "Invalid table name") (mkIdentifier tableName)
@@ -34,7 +34,7 @@ qualCol tableName colName = do
   Ok (MkColumnRef (Just tbl) c Nothing)
 
 ||| Create a column with alias
-public export
+export
 colAs : String -> String -> Result SQLError ColumnRef
 colAs name alias = do
   c <- maybeToResult (InvalidIdentifier name "Invalid column name") (mkIdentifier name)
@@ -42,7 +42,7 @@ colAs name alias = do
   Ok (MkColumnRef Nothing c (Just a))
 
 ||| Create a table reference
-public export
+export
 table : String -> Result SQLError TableRef
 table name =
   case mkIdentifier name of
@@ -50,7 +50,7 @@ table name =
     Nothing => Err (InvalidIdentifier name "Invalid table name")
 
 ||| Create a table with schema
-public export
+export
 schemaTable : String -> String -> Result SQLError TableRef
 schemaTable schema name = do
   s <- maybeToResult (InvalidIdentifier schema "Invalid schema name") (mkIdentifier schema)
@@ -58,7 +58,7 @@ schemaTable schema name = do
   Ok (MkTableRef (Just s) t Nothing)
 
 ||| Create a table with alias
-public export
+export
 tableAs : String -> String -> Result SQLError TableRef
 tableAs name alias = do
   t <- maybeToResult (InvalidIdentifier name "Invalid table name") (mkIdentifier name)
@@ -69,9 +69,33 @@ tableAs name alias = do
 -- Query Builder State
 --------------------------------------------------------------------------------
 
-||| Query builder state - accumulates query parts
+||| Where the SQL text in a builder or query came from. `Checked`: every piece
+||| was made by this module from identifiers quoted by quoteIdentifier,
+||| placeholders and fixed keywords. `Raw`: some text came from the caller
+||| (selectExpr, having, or a RawCondition or subquery condition).
 public export
-record QueryBuilder where
+data Origin = Checked | Raw
+
+||| Combine origins: one raw piece makes the whole thing raw.
+public export
+taint : Origin -> Origin -> Origin
+taint Raw _ = Raw
+taint Checked o = o
+
+||| The origin of a condition.
+public export
+originOf : Condition -> Origin
+originOf (RawCondition _ _) = Raw
+originOf (SubqueryCondition _ _) = Raw
+originOf (Combine _ l r) = taint (originOf l) (originOf r)
+originOf (Not c) = originOf c
+originOf _ = Checked
+
+||| Query builder state - accumulates query parts. The constructor and fields
+||| are private, so callers cannot write raw text into a builder or forge its
+||| origin.
+export
+record QueryBuilder (o : Origin) where
   constructor MkQueryBuilder
   dialect : SQLDialect
   selectCols : List (Either String ColumnRef)  -- Left for expressions like COUNT(*)
@@ -87,39 +111,55 @@ record QueryBuilder where
   namedParams : List (String, SQLValue)
 
 ||| Create a new query builder
-public export
-newBuilder : SQLDialect -> QueryBuilder
+export
+newBuilder : SQLDialect -> QueryBuilder Checked
 newBuilder d = MkQueryBuilder d [] Nothing [] [] [] [] [] Nothing Nothing [] []
+
+||| Change the origin index. Private: only used to mark a builder Raw.
+retag : QueryBuilder o -> QueryBuilder o2
+retag (MkQueryBuilder d s f j w g h ob l off p n) = MkQueryBuilder d s f j w g h ob l off p n
+
+||| A query rendered by this module. The constructor is private, so a
+||| `Query Checked` can only come from builder calls that took no raw text.
+export
+record Query (o : Origin) where
+  constructor MkBuilt
+  builtQuery : ParameterizedQuery
+
+||| The rendered query.
+export
+query : Query o -> ParameterizedQuery
+query = builtQuery
 
 --------------------------------------------------------------------------------
 -- SELECT Clause
 --------------------------------------------------------------------------------
 
 ||| Select all columns
-public export
-selectAll : QueryBuilder -> QueryBuilder
+export
+selectAll : QueryBuilder o -> QueryBuilder o
 selectAll qb = { selectCols := [Left "*"] } qb
 
 ||| Select specific columns
-public export
-select : List String -> QueryBuilder -> Result SQLError QueryBuilder
+export
+select : List String -> QueryBuilder o -> Result SQLError (QueryBuilder o)
 select names qb = do
   refs <- traverse col names
   Ok ({ selectCols := map Right refs } qb)
 
 ||| Select with expressions (like COUNT(*), SUM(amount), etc.)
-public export
-selectExpr : List String -> QueryBuilder -> QueryBuilder
-selectExpr exprs qb = { selectCols := map Left exprs } qb
+export
+selectExpr : List String -> QueryBuilder o -> QueryBuilder Raw
+selectExpr exprs qb = { selectCols := map Left exprs } (retag {o2 = Raw} qb)
 
 ||| Select column references
-public export
-selectCols : List ColumnRef -> QueryBuilder -> QueryBuilder
+export
+selectCols : List ColumnRef -> QueryBuilder o -> QueryBuilder o
 selectCols cols qb = { selectCols := map Right cols } qb
 
 ||| Add DISTINCT
-public export
-distinct : QueryBuilder -> QueryBuilder
+export
+distinct : QueryBuilder o -> QueryBuilder o
 distinct qb =
   case qb.selectCols of
     [] => { selectCols := [Left "DISTINCT *"] } qb
@@ -134,15 +174,15 @@ distinct qb =
 --------------------------------------------------------------------------------
 
 ||| Set the FROM table
-public export
-from : String -> QueryBuilder -> Result SQLError QueryBuilder
+export
+from : String -> QueryBuilder o -> Result SQLError (QueryBuilder o)
 from name qb = do
   t <- table name
   Ok ({ fromTable := Just t } qb)
 
 ||| Set the FROM table with alias
-public export
-fromAs : String -> String -> QueryBuilder -> Result SQLError QueryBuilder
+export
+fromAs : String -> String -> QueryBuilder o -> Result SQLError (QueryBuilder o)
 fromAs name alias qb = do
   t <- tableAs name alias
   Ok ({ fromTable := Just t } qb)
@@ -164,8 +204,8 @@ renderTableRef d tref =
   in schema ++ name ++ alias
 
 ||| Add an INNER JOIN
-public export
-innerJoin : String -> String -> String -> String -> QueryBuilder -> Result SQLError QueryBuilder
+export
+innerJoin : String -> String -> String -> String -> QueryBuilder o -> Result SQLError (QueryBuilder o)
 innerJoin tableName tableAlias leftCol rightCol qb = do
   t <- tableAs tableName tableAlias
   lc <- maybeToResult (InvalidIdentifier leftCol "Invalid column") (mkIdentifier leftCol)
@@ -175,8 +215,8 @@ innerJoin tableName tableAlias leftCol rightCol qb = do
   Ok ({ joins := qb.joins ++ [joinStr] } qb)
 
 ||| Add a LEFT JOIN
-public export
-leftJoin : String -> String -> String -> String -> QueryBuilder -> Result SQLError QueryBuilder
+export
+leftJoin : String -> String -> String -> String -> QueryBuilder o -> Result SQLError (QueryBuilder o)
 leftJoin tableName tableAlias leftCol rightCol qb = do
   t <- tableAs tableName tableAlias
   lc <- maybeToResult (InvalidIdentifier leftCol "Invalid column") (mkIdentifier leftCol)
@@ -186,8 +226,8 @@ leftJoin tableName tableAlias leftCol rightCol qb = do
   Ok ({ joins := qb.joins ++ [joinStr] } qb)
 
 ||| Add a RIGHT JOIN
-public export
-rightJoin : String -> String -> String -> String -> QueryBuilder -> Result SQLError QueryBuilder
+export
+rightJoin : String -> String -> String -> String -> QueryBuilder o -> Result SQLError (QueryBuilder o)
 rightJoin tableName tableAlias leftCol rightCol qb = do
   t <- tableAs tableName tableAlias
   lc <- maybeToResult (InvalidIdentifier leftCol "Invalid column") (mkIdentifier leftCol)
@@ -201,56 +241,56 @@ rightJoin tableName tableAlias leftCol rightCol qb = do
 --------------------------------------------------------------------------------
 
 ||| Add a WHERE condition: column = value
-public export
-whereEq : String -> SQLValue -> QueryBuilder -> Result SQLError QueryBuilder
+export
+whereEq : String -> SQLValue -> QueryBuilder o -> Result SQLError (QueryBuilder o)
 whereEq colName val qb = do
   c <- col colName
   Ok ({ whereConditions := qb.whereConditions ++ [Compare c Eq' val]
       , params := qb.params ++ [val] } qb)
 
 ||| Add a WHERE condition: column <> value
-public export
-whereNotEq : String -> SQLValue -> QueryBuilder -> Result SQLError QueryBuilder
+export
+whereNotEq : String -> SQLValue -> QueryBuilder o -> Result SQLError (QueryBuilder o)
 whereNotEq colName val qb = do
   c <- col colName
   Ok ({ whereConditions := qb.whereConditions ++ [Compare c NotEq val]
       , params := qb.params ++ [val] } qb)
 
 ||| Add a WHERE condition: column < value
-public export
-whereLt : String -> SQLValue -> QueryBuilder -> Result SQLError QueryBuilder
+export
+whereLt : String -> SQLValue -> QueryBuilder o -> Result SQLError (QueryBuilder o)
 whereLt colName val qb = do
   c <- col colName
   Ok ({ whereConditions := qb.whereConditions ++ [Compare c Lt val]
       , params := qb.params ++ [val] } qb)
 
 ||| Add a WHERE condition: column <= value
-public export
-whereLtEq : String -> SQLValue -> QueryBuilder -> Result SQLError QueryBuilder
+export
+whereLtEq : String -> SQLValue -> QueryBuilder o -> Result SQLError (QueryBuilder o)
 whereLtEq colName val qb = do
   c <- col colName
   Ok ({ whereConditions := qb.whereConditions ++ [Compare c LtEq val]
       , params := qb.params ++ [val] } qb)
 
 ||| Add a WHERE condition: column > value
-public export
-whereGt : String -> SQLValue -> QueryBuilder -> Result SQLError QueryBuilder
+export
+whereGt : String -> SQLValue -> QueryBuilder o -> Result SQLError (QueryBuilder o)
 whereGt colName val qb = do
   c <- col colName
   Ok ({ whereConditions := qb.whereConditions ++ [Compare c Gt val]
       , params := qb.params ++ [val] } qb)
 
 ||| Add a WHERE condition: column >= value
-public export
-whereGtEq : String -> SQLValue -> QueryBuilder -> Result SQLError QueryBuilder
+export
+whereGtEq : String -> SQLValue -> QueryBuilder o -> Result SQLError (QueryBuilder o)
 whereGtEq colName val qb = do
   c <- col colName
   Ok ({ whereConditions := qb.whereConditions ++ [Compare c GtEq val]
       , params := qb.params ++ [val] } qb)
 
 ||| Add a WHERE LIKE condition
-public export
-whereLike : String -> String -> QueryBuilder -> Result SQLError QueryBuilder
+export
+whereLike : String -> String -> QueryBuilder o -> Result SQLError (QueryBuilder o)
 whereLike colName pattern qb = do
   c <- col colName
   let escapedPattern = escapeLikePattern qb.dialect pattern
@@ -258,74 +298,81 @@ whereLike colName pattern qb = do
       , params := qb.params ++ [SQLText escapedPattern] } qb)
 
 ||| Add a WHERE IS NULL condition
-public export
-whereNull : String -> QueryBuilder -> Result SQLError QueryBuilder
+export
+whereNull : String -> QueryBuilder o -> Result SQLError (QueryBuilder o)
 whereNull colName qb = do
   c <- col colName
   Ok ({ whereConditions := qb.whereConditions ++ [Compare c IsNull' SQLNull] } qb)
 
 ||| Add a WHERE IS NOT NULL condition
-public export
-whereNotNull : String -> QueryBuilder -> Result SQLError QueryBuilder
+export
+whereNotNull : String -> QueryBuilder o -> Result SQLError (QueryBuilder o)
 whereNotNull colName qb = do
   c <- col colName
   Ok ({ whereConditions := qb.whereConditions ++ [Compare c IsNotNull SQLNull] } qb)
 
 ||| Add a WHERE IN condition
-public export
-whereIn : String -> List SQLValue -> QueryBuilder -> Result SQLError QueryBuilder
+export
+whereIn : String -> List SQLValue -> QueryBuilder o -> Result SQLError (QueryBuilder o)
 whereIn colName vals qb = do
   c <- col colName
   Ok ({ whereConditions := qb.whereConditions ++ [InList c vals]
       , params := qb.params ++ vals } qb)
 
 ||| Add a WHERE BETWEEN condition
-public export
-whereBetween : String -> SQLValue -> SQLValue -> QueryBuilder -> Result SQLError QueryBuilder
+export
+whereBetween : String -> SQLValue -> SQLValue -> QueryBuilder o -> Result SQLError (QueryBuilder o)
 whereBetween colName low high qb = do
   c <- col colName
   Ok ({ whereConditions := qb.whereConditions ++ [Between c low high]
       , params := qb.params ++ [low, high] } qb)
+
+||| Add any WHERE condition, such as an OR of two comparisons. The builder
+||| becomes Raw if the condition holds raw SQL text.
+export
+whereCondition : {o : Origin} -> (c : Condition) -> QueryBuilder o -> QueryBuilder (taint o (originOf c))
+whereCondition c qb =
+  { whereConditions := qb.whereConditions ++ [c] } (retag {o2 = taint o (originOf c)} qb)
 
 --------------------------------------------------------------------------------
 -- GROUP BY and HAVING
 --------------------------------------------------------------------------------
 
 ||| Add GROUP BY columns
-public export
-groupBy : List String -> QueryBuilder -> Result SQLError QueryBuilder
+export
+groupBy : List String -> QueryBuilder o -> Result SQLError (QueryBuilder o)
 groupBy names qb = do
   cols <- traverse col names
   Ok ({ groupByCols := cols } qb)
 
 ||| Add a HAVING condition
-public export
-having : String -> CompareOp -> SQLValue -> QueryBuilder -> Result SQLError QueryBuilder
+export
+having : String -> CompareOp -> SQLValue -> QueryBuilder o -> Result SQLError (QueryBuilder Raw)
 having expr op val qb =
   Ok ({ havingConditions := qb.havingConditions ++ [RawCondition (expr ++ " " ++ show op) [val]]
-      , params := qb.params ++ [val] } qb)
+      , params := qb.params ++ [val] } (retag {o2 = Raw} qb))
 
 --------------------------------------------------------------------------------
 -- ORDER BY
 --------------------------------------------------------------------------------
 
 ||| Add ORDER BY ascending
-public export
-orderByAsc : String -> QueryBuilder -> Result SQLError QueryBuilder
+export
+orderByAsc : String -> QueryBuilder o -> Result SQLError (QueryBuilder o)
 orderByAsc colName qb = do
   c <- col colName
   Ok ({ orderByCols := qb.orderByCols ++ [MkOrderSpec c Asc Nothing] } qb)
 
 ||| Add ORDER BY descending
-public export
-orderByDesc : String -> QueryBuilder -> Result SQLError QueryBuilder
+export
+orderByDesc : String -> QueryBuilder o -> Result SQLError (QueryBuilder o)
 orderByDesc colName qb = do
   c <- col colName
   Ok ({ orderByCols := qb.orderByCols ++ [MkOrderSpec c Desc Nothing] } qb)
 
 ||| Add ORDER BY with NULLS FIRST/LAST
-public export
-orderByWithNulls : String -> SortDir -> NullsOrder -> QueryBuilder -> Result SQLError QueryBuilder
+export
+orderByWithNulls : String -> SortDir -> NullsOrder -> QueryBuilder o -> Result SQLError (QueryBuilder o)
 orderByWithNulls colName dir nulls qb = do
   c <- col colName
   Ok ({ orderByCols := qb.orderByCols ++ [MkOrderSpec c dir (Just nulls)] } qb)
@@ -335,29 +382,36 @@ orderByWithNulls colName dir nulls qb = do
 --------------------------------------------------------------------------------
 
 ||| Set LIMIT
-public export
-limit : Nat -> QueryBuilder -> QueryBuilder
+export
+limit : Nat -> QueryBuilder o -> QueryBuilder o
 limit n qb = { limitVal := Just n } qb
 
 ||| Set OFFSET
-public export
-offset : Nat -> QueryBuilder -> QueryBuilder
+export
+offset : Nat -> QueryBuilder o -> QueryBuilder o
 offset n qb = { offsetVal := Just n } qb
 
 ||| Pagination helper (sets both LIMIT and OFFSET)
-public export
-paginate : (page : Nat) -> (pageSize : Nat) -> QueryBuilder -> QueryBuilder
+export
+paginate : (page : Nat) -> (pageSize : Nat) -> QueryBuilder o -> QueryBuilder o
 paginate page size qb =
   { limitVal := Just size
   , offsetVal := Just (page * size) } qb
+
+||| SELECT COUNT(*) FROM table. COUNT(*) is fixed text, so the query is Checked.
+export
+countRows : SQLDialect -> String -> Result SQLError (Query Checked)
+countRows dialect tableName = do
+  tbl <- maybeToResult (InvalidIdentifier tableName "Invalid table name") (mkIdentifier tableName)
+  Ok (MkBuilt $ MkQuery [Literal ("SELECT COUNT(*) FROM " ++ quoteIdentifier dialect tbl)] [] [] dialect)
 
 --------------------------------------------------------------------------------
 -- INSERT Builder
 --------------------------------------------------------------------------------
 
 ||| Build an INSERT statement
-public export
-insert : String -> List (String, SQLValue) -> SQLDialect -> Result SQLError ParameterizedQuery
+export
+insert : String -> List (String, SQLValue) -> SQLDialect -> Result SQLError (Query Checked)
 insert tableName colVals dialect = do
   tbl <- maybeToResult (InvalidIdentifier tableName "Invalid table name") (mkIdentifier tableName)
   cols <- traverse (\(n, _) => maybeToResult (InvalidIdentifier n "Invalid column") (mkIdentifier n)) colVals
@@ -368,11 +422,11 @@ insert tableName colVals dialect = do
             " (" ++ joinBy ", " colNames ++ ") VALUES (" ++
             joinBy ", " placeholders ++ ")"
       vals = map snd colVals
-  Ok (MkQuery [Literal sql] vals [] dialect)
+  Ok (MkBuilt $ MkQuery [Literal sql] vals [] dialect)
 
 ||| Build a bulk INSERT statement
-public export
-insertMany : String -> List String -> List (List SQLValue) -> SQLDialect -> Result SQLError ParameterizedQuery
+export
+insertMany : String -> List String -> List (List SQLValue) -> SQLDialect -> Result SQLError (Query Checked)
 insertMany tableName colNames rows dialect = do
   tbl <- maybeToResult (InvalidIdentifier tableName "Invalid table name") (mkIdentifier tableName)
   cols <- traverse (\n => maybeToResult (InvalidIdentifier n "Invalid column") (mkIdentifier n)) colNames
@@ -387,7 +441,7 @@ insertMany tableName colNames rows dialect = do
             " (" ++ joinBy ", " quotedCols ++ ") VALUES " ++
             joinBy ", " rowStrs
       allVals = concat rows
-  Ok (MkQuery [Literal sql] allVals [] dialect)
+  Ok (MkBuilt $ MkQuery [Literal sql] allVals [] dialect)
 
 --------------------------------------------------------------------------------
 -- Condition Rendering
@@ -568,8 +622,8 @@ clause keyword conds = " " ++ keyword ++ " " ++ joinBy " AND " conds
 
 ||| Build an UPDATE statement. The SET values take the first placeholders and
 ||| the WHERE conditions the ones after them.
-public export
-update : String -> List (String, SQLValue) -> QueryBuilder -> Result SQLError ParameterizedQuery
+export
+update : String -> List (String, SQLValue) -> QueryBuilder o -> Result SQLError (Query o)
 update _ [] _ = Err (InvalidQuery "UPDATE needs at least one column to set")
 update tableName setCols qb = do
   tbl <- maybeToResult (InvalidIdentifier tableName "Invalid table name") (mkIdentifier tableName)
@@ -580,20 +634,20 @@ update tableName setCols qb = do
   (conds, whereVals, _) <- renderConditions qb.dialect (length setVals) qb.whereConditions
   let sql = "UPDATE " ++ quoteIdentifier qb.dialect tbl ++
             " SET " ++ joinBy ", " setParts ++ clause "WHERE" conds
-  Ok (MkQuery [Literal sql] (setVals ++ whereVals) qb.namedParams qb.dialect)
+  Ok (MkBuilt $ MkQuery [Literal sql] (setVals ++ whereVals) qb.namedParams qb.dialect)
 
 --------------------------------------------------------------------------------
 -- DELETE Builder
 --------------------------------------------------------------------------------
 
 ||| Build a DELETE statement
-public export
-delete : String -> QueryBuilder -> Result SQLError ParameterizedQuery
+export
+delete : String -> QueryBuilder o -> Result SQLError (Query o)
 delete tableName qb = do
   tbl <- maybeToResult (InvalidIdentifier tableName "Invalid table name") (mkIdentifier tableName)
   (conds, whereVals, _) <- renderConditions qb.dialect 0 qb.whereConditions
   let sql = "DELETE FROM " ++ quoteIdentifier qb.dialect tbl ++ clause "WHERE" conds
-  Ok (MkQuery [Literal sql] whereVals qb.namedParams qb.dialect)
+  Ok (MkBuilt $ MkQuery [Literal sql] whereVals qb.namedParams qb.dialect)
 
 --------------------------------------------------------------------------------
 -- Build SELECT Query
@@ -613,8 +667,8 @@ renderColRef d (Right cref) =
   in tbl ++ name ++ alias
 
 ||| Build the final SELECT query. WHERE placeholders come first, then HAVING.
-public export
-build : QueryBuilder -> Result SQLError ParameterizedQuery
+export
+build : QueryBuilder o -> Result SQLError (Query o)
 build qb =
   case qb.fromTable of
     Nothing => Err (InvalidQuery "No FROM table specified")
@@ -631,14 +685,14 @@ build qb =
           limitPart = renderLimit qb
           sql = selectPart ++ fromPart ++ joinPart ++ clause "WHERE" whereConds ++
                 groupPart ++ clause "HAVING" havingConds ++ orderPart ++ limitPart
-      Ok (MkQuery [Literal sql] (whereVals ++ havingVals) qb.namedParams qb.dialect)
+      Ok (MkBuilt $ MkQuery [Literal sql] (whereVals ++ havingVals) qb.namedParams qb.dialect)
   where
-    renderGroupBy : QueryBuilder -> String
+    renderGroupBy : QueryBuilder o -> String
     renderGroupBy builder =
       let cols = map (\c => quoteIdentifier builder.dialect c.columnName) builder.groupByCols
       in " GROUP BY " ++ joinBy ", " cols
 
-    renderOrderBy : QueryBuilder -> String
+    renderOrderBy : QueryBuilder o -> String
     renderOrderBy builder =
       let specs = map renderSpec builder.orderByCols
       in " ORDER BY " ++ joinBy ", " specs
@@ -652,7 +706,7 @@ build qb =
                         Nothing => ""
           in col ++ " " ++ dir ++ nulls
 
-    renderLimit : QueryBuilder -> String
+    renderLimit : QueryBuilder o -> String
     renderLimit builder =
       let lim = case builder.limitVal of
                   Just n => " LIMIT " ++ show n
@@ -666,3 +720,111 @@ build qb =
                       (Just l, Nothing) => " OFFSET 0 ROWS FETCH NEXT " ++ show l ++ " ROWS ONLY"
                       _ => ""
            _ => lim ++ off
+
+--------------------------------------------------------------------------------
+-- Common Query Patterns
+--------------------------------------------------------------------------------
+-- These build their text only from identifiers passed through quoteIdentifier,
+-- placeholders and fixed keywords, so they return Checked queries. They live in this module
+-- because only this module can make a Query.
+
+||| SELECT COUNT(*) FROM table WHERE col = value
+export
+countWhere : SQLDialect -> String -> String -> SQLValue -> Result SQLError (Query Checked)
+countWhere dialect tableName col val = do
+  tbl <- maybeToResult (InvalidIdentifier tableName "Invalid table name") (mkIdentifier tableName)
+  c <- maybeToResult (InvalidIdentifier col "Invalid column name") (mkIdentifier col)
+  Ok (MkBuilt $ MkQuery
+        [Literal ("SELECT COUNT(*) FROM " ++ quoteIdentifier dialect tbl ++
+                  " WHERE " ++ quoteIdentifier dialect c ++ " = " ++
+                  paramPlaceholder dialect 0)]
+        [val] [] dialect)
+
+||| SELECT EXISTS(SELECT 1 FROM table WHERE col = value)
+export
+exists : SQLDialect -> String -> String -> SQLValue -> Result SQLError (Query Checked)
+exists dialect tableName col val = do
+  tbl <- maybeToResult (InvalidIdentifier tableName "Invalid table name") (mkIdentifier tableName)
+  c <- maybeToResult (InvalidIdentifier col "Invalid column name") (mkIdentifier col)
+  Ok (MkBuilt $ MkQuery
+        [Literal ("SELECT EXISTS(SELECT 1 FROM " ++ quoteIdentifier dialect tbl ++
+                  " WHERE " ++ quoteIdentifier dialect c ++ " = " ++
+                  paramPlaceholder dialect 0 ++ ")")]
+        [val] [] dialect)
+
+||| UPSERT (INSERT ... ON CONFLICT) for PostgreSQL
+export
+upsertPostgres : String -> List String -> List (String, SQLValue) ->
+                 Result SQLError (Query Checked)
+upsertPostgres _ _ [] = Err (InvalidQuery "UPSERT needs at least one column")
+upsertPostgres tableName conflictCols colVals = do
+  tbl <- maybeToResult (InvalidIdentifier tableName "Invalid table name") (mkIdentifier tableName)
+  cols <- traverse (\(n, _) => maybeToResult (InvalidIdentifier n "Invalid column") (mkIdentifier n)) colVals
+  conflicts <- traverse (\n => maybeToResult (InvalidIdentifier n "Invalid conflict column") (mkIdentifier n)) conflictCols
+  let q = quoteIdentifier PostgreSQL
+      -- UPDATE SET clause for non-conflict columns
+      updateCols = filter (\c => not (identifierName c `elem` conflictCols)) cols
+      updateParts = map (\c => q c ++ " = EXCLUDED." ++ q c) updateCols
+      updateClause = if null updateParts then "DO NOTHING" else "DO UPDATE SET " ++ joinBy ", " updateParts
+      text = "INSERT INTO " ++ q tbl ++
+             " (" ++ joinBy ", " (map q cols) ++ ") VALUES (" ++
+             joinBy ", " (placeholders PostgreSQL 0 (length colVals)) ++ ") ON CONFLICT (" ++
+             joinBy ", " (map q conflicts) ++ ") " ++ updateClause
+  Ok (MkBuilt $ MkQuery [Literal text] (map snd colVals) [] PostgreSQL)
+
+||| UPSERT (INSERT ... ON DUPLICATE KEY) for MySQL
+export
+upsertMySQL : String -> List (String, SQLValue) -> Result SQLError (Query Checked)
+upsertMySQL _ [] = Err (InvalidQuery "UPSERT needs at least one column")
+upsertMySQL tableName colVals = do
+  tbl <- maybeToResult (InvalidIdentifier tableName "Invalid table name") (mkIdentifier tableName)
+  cols <- traverse (\(n, _) => maybeToResult (InvalidIdentifier n "Invalid column") (mkIdentifier n)) colVals
+  let q = quoteIdentifier MySQL
+      updateParts = map (\c => q c ++ " = VALUES(" ++ q c ++ ")") cols
+      text = "INSERT INTO " ++ q tbl ++
+             " (" ++ joinBy ", " (map q cols) ++ ") VALUES (" ++
+             joinBy ", " (placeholders MySQL 0 (length colVals)) ++ ") ON DUPLICATE KEY UPDATE " ++
+             joinBy ", " updateParts
+  Ok (MkBuilt $ MkQuery [Literal text] (map snd colVals) [] MySQL)
+
+--------------------------------------------------------------------------------
+-- Transaction Helpers (Query Construction Only)
+--------------------------------------------------------------------------------
+
+||| A fixed statement with no parameters.
+fixed : SQLDialect -> String -> Query Checked
+fixed dialect text = MkBuilt (MkQuery [Literal text] [] [] dialect)
+
+||| Begin transaction query
+export
+beginTransaction : SQLDialect -> Query Checked
+beginTransaction MSSQL = fixed MSSQL "BEGIN TRANSACTION"
+beginTransaction dialect = fixed dialect "BEGIN"
+
+||| Commit transaction query
+export
+commitTransaction : SQLDialect -> Query Checked
+commitTransaction dialect = fixed dialect "COMMIT"
+
+||| Rollback transaction query
+export
+rollbackTransaction : SQLDialect -> Query Checked
+rollbackTransaction dialect = fixed dialect "ROLLBACK"
+
+||| Savepoint query
+export
+savepoint : SQLDialect -> String -> Result SQLError (Query Checked)
+savepoint dialect name = do
+  ident <- maybeToResult (InvalidIdentifier name "Invalid savepoint name") (mkIdentifier name)
+  Ok $ fixed dialect $ case dialect of
+    MSSQL => "SAVE TRANSACTION " ++ quoteIdentifier dialect ident
+    _ => "SAVEPOINT " ++ quoteIdentifier dialect ident
+
+||| Rollback to savepoint query
+export
+rollbackToSavepoint : SQLDialect -> String -> Result SQLError (Query Checked)
+rollbackToSavepoint dialect name = do
+  ident <- maybeToResult (InvalidIdentifier name "Invalid savepoint name") (mkIdentifier name)
+  Ok $ fixed dialect $ case dialect of
+    MSSQL => "ROLLBACK TRANSACTION " ++ quoteIdentifier dialect ident
+    _ => "ROLLBACK TO SAVEPOINT " ++ quoteIdentifier dialect ident

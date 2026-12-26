@@ -65,7 +65,9 @@ data KnownDefect
     RegexSplitStopsAtFirstMiss
   | ||| Proven.SafeSQL.validate runs the user-input heuristic over the query's
     ||| own SQL (double quotes, `*`, INSERT/UPDATE/DELETE count as dangerous),
-    ||| so it rejects queries the library itself builds.
+    ||| so it rejects ordinary hand-written templates such as
+    ||| `SELECT * FROM users WHERE id = $1`. Builder queries avoid it through
+    ||| validateBuilt, which takes only a Query Checked.
     SqlValidateRejectsOwnQueries
   | ||| Proven.SafeString.stringToBytes maps each Char to its low byte
     ||| (cast . ord) instead of UTF-8, so non-ASCII strings become invalid

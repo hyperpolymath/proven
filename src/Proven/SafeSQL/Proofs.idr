@@ -121,7 +121,10 @@ safetyGuarantees = """
 SQL text rendering constructs a quoted-literal grammar witness for an explicit
 quote mode. Legacy rendering removes NUL; checked rendering rejects it.
 Parameter values do not affect renderQuery's template. Strict validation
-excludes SQLRaw from positional and named parameters. Caller-supplied SQL,
-identifier and placeholder provenance, connection settings, encoding, driver
+excludes SQLRaw from positional and named parameters. The builder types its
+queries by origin: a Query Checked holds only text the library made from
+quoted identifiers, placeholders and fixed keywords, and its module boundary
+stops callers making one any other way. Caller-supplied SQL (sql, Literal,
+selectExpr, having, RawCondition), connection settings, encoding, driver
 binding and whole-query injection safety require separate validation.
 """

@@ -99,14 +99,14 @@ proven_idris_sql_select_from dialectInt tableName =
         Ok builder =>
           case build builder of
             Err err => (1, show err, 0)
-            Ok query => encodeQueryResult (Ok query)
+            Ok built => encodeQueryResult (Ok (query built))
 
 export
 proven_idris_sql_count_all : Int -> String -> (Int, String, Int)
 proven_idris_sql_count_all dialectInt tableName =
   case decodeSQLDialect dialectInt of
     Nothing => (1, "Invalid SQL dialect", 0)
-    Just dialect => encodeQueryResult (countAll dialect tableName)
+    Just dialect => encodeQueryResult (map query (countAll dialect tableName))
 
 --------------------------------------------------------------------------------
 -- Identifier Validation
