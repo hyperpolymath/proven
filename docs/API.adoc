@@ -277,39 +277,56 @@ validate path
 
 === SafeSQL
 
-SQL injection prevention with parameterized queries.
+Parameterised SQL construction. Builder queries carry their origin in their
+type: `Query Checked` holds only library-made text, `Query Raw` contains text
+the caller supplied (see `docs/SECURITY.adoc`).
 
 ==== Functions
 
 [width="100%",cols="30%,32%,38%",options="header",]
 |===
 |Function |Signature |Description
-|`+parameterizedQuery+`
-|`+SQLDialect -> String -> List SQLValue -> ParameterizedQuery+` |Create
-parameterized query
+|`+sql+`
+|`+SQLDialect -> String -> List SQLValue -> ParameterizedQuery+` |Query
+from a caller-written template and values
 
-|`+validateIdentifier+`
-|`+String -> Result ValidationError SafeIdentifier+` |Validate
-table/column name
+|`+mkIdentifier+`
+|`+String -> Maybe SafeIdentifier+` |Validate a table/column name
 
-|`+escapeValue+` |`+SQLDialect -> SQLValue -> String+` |Escape value for
-dialect
+|`+renderValue+` |`+SQLDialect -> SQLValue -> String+` |Render a value as
+a dialect literal
 
-|`+select+` |`+List String -> QueryBuilder+` |Start SELECT query
+|`+selectFrom+`
+|`+SQLDialect -> String -> Result SQLError (QueryBuilder Checked)+` |Start
+a SELECT query
+
+|`+build+`
+|`+QueryBuilder o -> Result SQLError (Query o)+` |Render a SELECT query
 
 |`+safeInsert+`
-|`+String -> List (String, SQLValue) -> ParameterizedQuery+` |Create
-INSERT
+|`+SQLDialect -> String -> List (String, SQLValue) -> Result SQLError (Query Checked)+`
+|Create INSERT
 
 |`+safeUpdate+`
-|`+String -> List (String, SQLValue) -> String -> List SQLValue -> ParameterizedQuery+`
-|Create UPDATE
+|`+SQLDialect -> String -> List (String, SQLValue) -> String -> SQLValue -> Result SQLError (Query Checked)+`
+|Create UPDATE with `WHERE column = value`
 
 |`+safeDelete+`
-|`+String -> String -> List SQLValue -> ParameterizedQuery+` |Create
-DELETE
+|`+SQLDialect -> String -> String -> SQLValue -> Result SQLError (Query Checked)+`
+|Create DELETE with `WHERE column = value`
 
-|`+detectInjection+` |`+String -> Bool+` |Detect injection patterns
+|`+query+` |`+Query o -> ParameterizedQuery+` |The rendered query
+
+|`+validateBuilt+`
+|`+Query Checked -> Result SQLError ParameterizedQuery+` |Length and
+parameter checks for a library-made query
+
+|`+validate+`
+|`+ParameterizedQuery -> Result SQLError ParameterizedQuery+` |Checks for a
+caller-written query, including the injection heuristic
+
+|`+analyzeForInjection+` |`+String -> InjectionSeverity+` |Detect injection
+patterns in input
 |===
 
 ==== Supported Dialects

@@ -107,16 +107,29 @@ Each module includes formal proofs (in `+Proofs.idr+` files):
 
 ==== SafeSQL - SQL Injection Prevention
 
-*Proven Properties:* - ✅ All user input is parameterized, never
-concatenated - ✅ Identifiers are validated against injection patterns -
-✅ String escaping handles all SQL metacharacters - ✅ UNION, comment,
-and OR attacks are detected
+What each guarantee rests on (see `src/Proven/SafeSQL/Proofs.idr`):
 
-*Detection Patterns:*
+* *Proved:* quoted-literal rendering satisfies an encoding grammar in which
+  quotes come in pairs; parameter values cannot change the SQL template;
+  strict validation excludes `SQLRaw` values; builder placeholder numbering
+  advances by exactly the number of values bound.
+* *Typed:* builder queries carry their origin. A `Query Checked` holds only
+  text the library made from identifiers quoted by `quoteIdentifier`,
+  placeholders and fixed keywords. Only `Proven.SafeSQL.Builder` can make one,
+  and `validateBuilt` accepts only those. Their safety rests on
+  `quoteIdentifier` escaping embedded delimiters, which is tested, not proved.
+* *Tested, not proved:* identifiers are checked against an allowlist of
+  characters; the injection detector flags common payloads such as the ones
+  below.
 
 ....
 UNION SELECT, ' OR 1=1, '; DROP TABLE, /* comment */, -- comment
 ....
+
+*Not covered:* text the caller supplies (`sql`, `Literal`, `selectExpr`,
+`having`, `RawCondition`, `SQLRaw`) makes a query `Raw`, and `validate` checks
+it only with the detector heuristic. Driver binding, connection settings and
+whole-query injection safety are outside these guarantees.
 
 ==== SafeHtml - XSS Prevention
 

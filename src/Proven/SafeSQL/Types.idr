@@ -3,8 +3,10 @@
 ||| Core types for safe SQL operations
 |||
 ||| This module provides the foundational types for parameterized queries,
-||| SQL values, and query components. Public constructors do not establish
-||| trusted provenance or whole-query injection safety.
+||| SQL values, and query components. The constructors here (Literal, SQLRaw,
+||| MkQuery) do not establish provenance; Proven.SafeSQL.Builder tracks it in
+||| the type of the queries it makes. No type certifies whole-query injection
+||| safety.
 module Proven.SafeSQL.Types
 
 import Proven.Core

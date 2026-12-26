@@ -100,14 +100,14 @@ rejected (Just _) = False
 
 ||| The query was built and renders to exactly the given SQL.
 private
-rendersAs : Result SQLError ParameterizedQuery -> String -> Bool
-rendersAs (Ok q) s = toSQL q == s
+rendersAs : Result SQLError (Query o) -> String -> Bool
+rendersAs (Ok q) s = toSQL (query q) == s
 rendersAs (Err _) _ = False
 
 ||| The query renders as `s` and binds exactly `vals`, in order.
 private
-bindsAs : Result SQLError ParameterizedQuery -> String -> List SQLValue -> Bool
-bindsAs (Ok q) s vals = toSQL q == s && q.params == vals
+bindsAs : Result SQLError (Query o) -> String -> List SQLValue -> Bool
+bindsAs (Ok q) s vals = toSQL (query q) == s && (query q).params == vals
 bindsAs (Err _) _ _ = False
 
 ||| Test runner for SQL properties
@@ -239,17 +239,52 @@ runSQLProperties = do
   check "delete with an OR condition parenthesises it and binds both values"
     (bindsAs (do a <- col "id"
                  b <- col "owner"
-                 delete "users" ({ whereConditions := [Combine Or (Compare a Eq' (SQLInt 1))
-                                                                  (Compare b Eq' (SQLInt 2))] }
-                                 (newBuilder PostgreSQL)))
+                 delete "users" (whereCondition (Combine Or (Compare a Eq' (SQLInt 1)) (Compare b Eq' (SQLInt 2)))
+                                               (newBuilder PostgreSQL)))
              "DELETE FROM \"users\" WHERE (\"id\" = $1 OR \"owner\" = $2)" [SQLInt 1, SQLInt 2])
   check "delete with a subquery condition is rejected instead of matching every row"
-    (isErr (delete "users" ({ whereConditions := [SubqueryCondition "EXISTS" (emptyQuery PostgreSQL)] }
-                            (newBuilder PostgreSQL))))
-  -- Moved from the retired unit file; reproduces a library defect today and
-  -- is a strict expected failure (see KnownDefects).
+    (isErr (delete "users" (whereCondition (SubqueryCondition "EXISTS" (emptyQuery PostgreSQL))
+                                           (newBuilder PostgreSQL))))
+  check "validateBuilt accepts checked builder queries (safeInsert, safeUpdate, safeDelete)"
+    (isOk (safeInsert PostgreSQL "users" [("name", SQLText "Alice")] >>= validateBuilt) &&
+     isOk (safeUpdate PostgreSQL "users" [("name", SQLText "Bob")] "id" (SQLInt 1) >>= validateBuilt) &&
+     isOk (safeDelete PostgreSQL "users" "id" (SQLInt 1) >>= validateBuilt))
+  check "library patterns render with quoted identifiers and one placeholder per value"
+    (bindsAs (countWhere PostgreSQL "users" "team" (SQLInt 3))
+             "SELECT COUNT(*) FROM \"users\" WHERE \"team\" = $1" [SQLInt 3] &&
+     bindsAs (exists PostgreSQL "users" "id" (SQLInt 9))
+             "SELECT EXISTS(SELECT 1 FROM \"users\" WHERE \"id\" = $1)" [SQLInt 9] &&
+     bindsAs (upsertPostgres "users" ["id"] [("id", SQLInt 1), ("name", SQLText "Ann")])
+             "INSERT INTO \"users\" (\"id\", \"name\") VALUES ($1, $2) ON CONFLICT (\"id\") DO UPDATE SET \"name\" = EXCLUDED.\"name\""
+             [SQLInt 1, SQLText "Ann"] &&
+     bindsAs (upsertMySQL "users" [("id", SQLInt 1)])
+             "INSERT INTO `users` (`id`) VALUES (?) ON DUPLICATE KEY UPDATE `id` = VALUES(`id`)" [SQLInt 1])
+  check "upserts with no columns are rejected"
+    (isErr (upsertPostgres "users" [] []) && isErr (upsertMySQL "users" []))
+  check "transaction and savepoint statements quote the savepoint name"
+    (toSQL (query (beginTransaction MSSQL)) == "BEGIN TRANSACTION" &&
+     toSQL (query (commitTransaction PostgreSQL)) == "COMMIT" &&
+     rendersAs (savepoint PostgreSQL "sp1") "SAVEPOINT \"sp1\"" &&
+     rendersAs (rollbackToSavepoint MSSQL "sp1") "ROLLBACK TRANSACTION [sp1]" &&
+     isErr (savepoint PostgreSQL "sp1; DROP TABLE users"))
+  check "validateBuilt accepts every checked library pattern"
+    (isOk (countWhere PostgreSQL "users" "team" (SQLInt 3) >>= validateBuilt) &&
+     isOk (exists PostgreSQL "users" "id" (SQLInt 9) >>= validateBuilt) &&
+     isOk (upsertPostgres "users" ["id"] [("id", SQLInt 1)] >>= validateBuilt) &&
+     isOk (savepoint SQLite "sp1" >>= validateBuilt) &&
+     isOk (validateBuilt (rollbackTransaction MySQL)))
+  check "a forged identifier inside a Checked query stays one quoted identifier"
+    (rendersAs (delete "users" (whereCondition
+                  (Compare (MkColumnRef Nothing (MkSafeIdentifier "id\" = 1 OR \"1") Nothing) Eq' (SQLInt 1))
+                  (newBuilder PostgreSQL)))
+               "DELETE FROM \"users\" WHERE \"id\"\" = 1 OR \"\"1\" = $1")
+  check "raw builder text (selectExpr) still renders, as a Raw query"
+    (rendersAs (do qb <- selectFrom PostgreSQL "users"
+                   build (selectExpr ["COUNT(*)"] qb))
+               "SELECT COUNT(*) FROM \"users\"")
+  -- Builder queries now go through validateBuilt; hand-written templates still
+  -- reach the user-input heuristic, a strict expected failure (see KnownDefects).
   knownDefect SqlValidateRejectsOwnQueries
-    "validate accepts a safeInsert query and a parameterised SELECT"
-    (isOk (safeInsert PostgreSQL "users" [("name", SQLText "Alice")] >>= validate) &&
-     isOk (validate (sql PostgreSQL "SELECT * FROM users WHERE id = $1" [SQLInt 42])))
+    "validate accepts a hand-written parameterised SELECT"
+    (isOk (validate (sql PostgreSQL "SELECT * FROM users WHERE id = $1" [SQLInt 42])))
   putStrLn ""
