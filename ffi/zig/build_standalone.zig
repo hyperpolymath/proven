@@ -66,6 +66,9 @@ pub fn build(b: *std.Build) void {
         .root_module = proven_mod,
         .linkage = if (shared) .dynamic else .static,
     });
+    // Foreign linkers (including cargo-fuzz's clang) do not supply Zig's
+    // stack probe. Keep stack checks enabled and ship the runtime with the archive.
+    if (!shared) lib.bundle_compiler_rt = true;
     b.installArtifact(lib);
 
     // -------------------------------------------------------------------------

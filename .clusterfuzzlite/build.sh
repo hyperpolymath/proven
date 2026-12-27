@@ -39,19 +39,17 @@ export CXXFLAGS="${CXXFLAGS:+$CXXFLAGS }-stdlib=libstdc++"
 pushd bindings/rust/fuzz >/dev/null
 cargo +nightly fuzz build safe_path_has_traversal -O --debug-assertions
 
-# Copy each compiled fuzzer + libproven.so into $OUT.
-TARGETS_DIR="target/x86_64-unknown-linux-gnu/release"
-for fuzzer in safe_path_has_traversal; do
-  if [[ -f "$TARGETS_DIR/$fuzzer" ]]; then
-    cp "$TARGETS_DIR/$fuzzer" "$OUT/"
-  else
-    echo "WARN: missing fuzz binary $fuzzer (build failed)" >&2
-  fi
-done
-
-# Bundle libproven.a so the fuzzer build can find it (for static linking).
-# Note: ClusterFuzzLite binaries should be self-contained; static linking
-# is preferred to avoid runtime library loading issues.
+# Require the final Rust/RefC/Zig binary and exercise its oracle before
+# ClusterFuzzLite applies change-based target selection or corpus pruning.
+fuzzer=safe_path_has_traversal
+cp "target/x86_64-unknown-linux-gnu/release/$fuzzer" "$OUT/$fuzzer"
+seeds=$(mktemp -d)
+trap 'rm -rf -- "$seeds"' EXIT
+printf '%s' 'dir\..\file' > "$seeds/backslash"
+printf 'dir\0..\0file' > "$seeds/nul"
+printf '%s' 'dir/.../file' > "$seeds/ordinary"
+"$OUT/$fuzzer" -runs=1 "$seeds/backslash" "$seeds/nul" "$seeds/ordinary"
+echo "PASS: linked $fuzzer checked backslash, NUL and ordinary components"
 popd >/dev/null
 
 echo "=== Build complete. Staged to $OUT. ==="
