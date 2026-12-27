@@ -98,7 +98,9 @@ jobs:
         with:
           version: ${{ env.ZIG_VERSION }}
       - name: Build libproven.so with the actual Idris header backend
-        uses: ./proven/ffi/zig/actions/refc-library
+        uses: $/ffi/zig/actions/refc-library
+        with:
+          checkout-path: proven
       - name: Audit the library symbols
         working-directory: proven/ffi/zig
         run: |

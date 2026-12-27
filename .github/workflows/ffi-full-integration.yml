@@ -67,7 +67,7 @@ jobs:
         with:
           version: '0.15.2'
       - name: Provision the pinned Idris compiler and check the header profile
-        uses: ./ffi/zig/actions/refc-library
+        uses: $/ffi/zig/actions/refc-library
       - name: Generate the full FFI package from a clean source tree
         env:
           IDRIS2: /home/runner/.idris2/bin/idris2

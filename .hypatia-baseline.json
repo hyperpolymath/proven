@@ -208,5 +208,13 @@
     "type": "SD022",
     "file": "domain-specific/concat/README.adoc",
     "note": "Documentation drift in a domain-specific README; tracked as docs work."
+  },
+  {
+    "severity": "medium",
+    "rule_module": "structural_drift",
+    "type": "SD022",
+    "file": "vendor/testing-process/TESTING-TAXONOMY.adoc",
+    "expires_at": "2027-03-27",
+    "note": "The src/rust/ examples in the vendored taxonomy explicitly describe Echidna's main.rs, disciplines and exchange modules. Recheck these references on the next taxonomy refresh."
   }
 ]
