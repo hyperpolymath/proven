@@ -2,6 +2,10 @@
 # Copyright (c) 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
 name: Build the real header RefC library
 description: Build native libproven.so with the Idris header backend; other legacy exports remain outside this qualification.
+inputs:
+  checkout-path:
+    description: Source checkout relative to the workspace
+    default: '.'
 runs:
   using: composite
   steps:
@@ -28,10 +32,12 @@ runs:
         make bootstrap SCHEME=chezscheme
         make install
     - name: Build the library consumed by detached binding tests
+      env:
+        PROVEN_CHECKOUT: ${{ inputs.checkout-path }}
       shell: bash
       run: |
         set -euo pipefail
-        cd "$GITHUB_ACTION_PATH/../../../.."
+        cd "$GITHUB_WORKSPACE/$PROVEN_CHECKOUT"
         IDRIS2="$HOME/.idris2/bin/idris2" bash scripts/build-header-refc.sh "$RUNNER_TEMP/header-refc"
         cd ffi/zig
         zig build --build-file build_standalone.zig -Dshared=true -Doptimize=ReleaseSafe -Dheader-refc="$RUNNER_TEMP/header-refc"
