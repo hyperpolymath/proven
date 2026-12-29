@@ -25,7 +25,8 @@ workflows:
         - 'actions/upload-artifact@6f51ac03b9356f520e9adb1b1b7802705f340c2b'
         - 'extractions/setup-just@dd310ad5a97d8e7b41793f8ef055398d51ad4de6'
         - 'mlugg/setup-zig@e7d1537c378b83b8049f65dda471d87a2f7b2df2'
-    '.github/workflows/cicd-squabbler.yml': []
+    '.github/workflows/cicd-squabbler.yml':
+        - 'metadatastician/standards@de59a42e2b9ab1ea69209663a09117c4f51dfb70'
     '.github/workflows/clusterfuzzlite.yml':
         - 'actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332'
         - 'google/clusterfuzzlite@884713a6c30a92e5e8544c39945cd7cb630abcd1'
@@ -54,7 +55,8 @@ workflows:
         - 'actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11'
         - 'actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02'
         - 'mlugg/setup-zig@e7d1537c378b83b8049f65dda471d87a2f7b2df2'
-    '.github/workflows/governance.yml': []
+    '.github/workflows/governance.yml':
+        - 'metadatastician/standards@de59a42e2b9ab1ea69209663a09117c4f51dfb70'
     '.github/workflows/header-refc.yml':
         - 'actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830'
         - 'actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5'
@@ -64,7 +66,8 @@ workflows:
         - 'actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830'
         - 'actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5'
         - 'actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02'
-    '.github/workflows/hypatia-scan.yml': []
+    '.github/workflows/hypatia-scan.yml':
+        - 'metadatastician/standards@de59a42e2b9ab1ea69209663a09117c4f51dfb70'
     '.github/workflows/idris2-ci.yml':
         - 'actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830'
         - 'actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11'
@@ -75,7 +78,8 @@ workflows:
         - 'step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c'
     '.github/workflows/label-triage.yml': []
     '.github/workflows/labels.yml': []
-    '.github/workflows/mirror.yml': []
+    '.github/workflows/mirror.yml':
+        - 'metadatastician/standards@de59a42e2b9ab1ea69209663a09117c4f51dfb70'
     '.github/workflows/ocaml-ci.yml':
         - 'actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830'
         - 'actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11'
@@ -119,9 +123,12 @@ workflows:
     '.github/workflows/release.yml':
         - 'actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11'
         - 'softprops/action-gh-release@da05d552573ad5aba039eaac05058a918a7bf631'
-    '.github/workflows/scorecard.yml': []
-    '.github/workflows/secret-scanner.yml': []
-    '.github/workflows/spark-theatre-gate.yml': []
+    '.github/workflows/scorecard.yml':
+        - 'metadatastician/standards@de59a42e2b9ab1ea69209663a09117c4f51dfb70'
+    '.github/workflows/secret-scanner.yml':
+        - 'metadatastician/standards@de59a42e2b9ab1ea69209663a09117c4f51dfb70'
+    '.github/workflows/spark-theatre-gate.yml':
+        - 'metadatastician/standards@de59a42e2b9ab1ea69209663a09117c4f51dfb70'
     '.github/workflows/trustfile.yml':
         - 'actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5'
     '.github/workflows/zig-ffi.yml':
@@ -151,6 +158,11 @@ dependencies:
     'actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830':
         ref: 'v4.3.0'
         commit: 'sha1-0057852bfaa89a56745cba8c7296529d2fc39830'
+        owner_id: 44036562
+        repo_id: 215566462
+    'actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9':
+        ref: 'v6.1.0'
+        commit: 'sha1-55cc8345863c7cc4c66a329aec7e433d2d1c52a9'
         owner_id: 44036562
         repo_id: 215566462
     'actions/checkout@11d5960a326750d5838078e36cf38b85af677262':
@@ -193,6 +205,11 @@ dependencies:
         commit: 'sha1-d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e'
         owner_id: 44036562
         repo_id: 438112499
+    'actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333':
+        ref: 'v8.0.2'
+        commit: 'sha1-9000827ccba6bdab643e8b6fd33ac0654aef8333'
+        owner_id: 44036562
+        repo_id: 192626254
     'actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16':
         ref: 'v4.1.8'
         commit: 'sha1-fa0a91b85d4f404e444e00e005971372dc801d16'
@@ -213,6 +230,11 @@ dependencies:
         commit: 'sha1-6f51ac03b9356f520e9adb1b1b7802705f340c2b'
         owner_id: 44036562
         repo_id: 192625955
+    'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9':
+        ref: 'v7.0.2'
+        commit: 'sha1-cf430e030ddbb5b0abf93d22962f4752f3646cd9'
+        owner_id: 44036562
+        repo_id: 192625955
     'actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02':
         ref: 'v4.6.2'
         commit: 'sha1-ea165f8d65b6e75b540449e92b4886f43607fa02'
@@ -225,6 +247,11 @@ dependencies:
         repo_id: 496012378
         uses:
             - 'actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02'
+    'denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed':
+        ref: 'v2.0.5'
+        commit: 'sha1-22d081ff2d3a40755e97629de92e3bcbfa7cf2ed'
+        owner_id: 42048915
+        repo_id: 356423100
     'denoland/setup-deno@5fae568d37c3b73449009674875529a984555dd1':
         ref: '1.3.0'
         commit: 'sha1-5fae568d37c3b73449009674875529a984555dd1'
@@ -260,11 +287,21 @@ dependencies:
         commit: 'sha1-d915a31d3cb64096b97269d1c7dd6373c82e7d31'
         owner_id: 1940490
         repo_id: 260749683
+    'erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124':
+        ref: 'v1.24.1'
+        commit: 'sha1-54075bcc5e249e4758d363f27d099f55d843f124'
+        owner_id: 47606891
+        repo_id: 331103973
     'extractions/setup-just@dd310ad5a97d8e7b41793f8ef055398d51ad4de6':
         ref: 'v2.0.0'
         commit: 'sha1-dd310ad5a97d8e7b41793f8ef055398d51ad4de6'
         owner_id: 64203070
         repo_id: 258510356
+    'github/codeql-action@b96794f015dfd88f77b49b1c93e0fa7110f94c63':
+        ref: 'v4.38.0'
+        commit: 'sha1-b96794f015dfd88f77b49b1c93e0fa7110f94c63'
+        owner_id: 9919
+        repo_id: 259445878
     'github/codeql-action@c6f931105cb2c34c8f901cc885ba1e2e259cf745':
         ref: 'v4.34.0'
         commit: 'sha1-c6f931105cb2c34c8f901cc885ba1e2e259cf745'
@@ -280,6 +317,11 @@ dependencies:
         commit: 'sha1-ec49483bfc012387b227434aba94f59a6ecd0900'
         owner_id: 75048950
         repo_id: 623796603
+    'hyperpolymath/cicd-squabbler@b62a5ce01efdbf5c86977f35e3507759fcb4c22d':
+        ref: 'main'
+        commit: 'sha1-b62a5ce01efdbf5c86977f35e3507759fcb4c22d'
+        owner_id: 6759885
+        repo_id: 1284026967
     'hyperpolymath/deed-ecosystem@aa4b836bd969df2bc58128cb8e3d20bbc88d5e79':
         ref: 'main'
         commit: 'sha1-aa4b836bd969df2bc58128cb8e3d20bbc88d5e79'
@@ -300,6 +342,23 @@ dependencies:
         commit: 'sha1-4c0cb0fce8556fdb04a90347310e5db8b1f98fb9'
         owner_id: 53965732
         repo_id: 202020219
+    'metadatastician/standards@de59a42e2b9ab1ea69209663a09117c4f51dfb70':
+        ref: 'de59a42e2b9ab1ea69209663a09117c4f51dfb70'
+        commit: 'sha1-de59a42e2b9ab1ea69209663a09117c4f51dfb70'
+        owner_id: 297579217
+        repo_id: 1116521501
+        uses:
+            - 'actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9'
+            - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
+            - 'actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333'
+            - 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9'
+            - 'denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed'
+            - 'erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124'
+            - 'github/codeql-action@b96794f015dfd88f77b49b1c93e0fa7110f94c63'
+            - 'hyperpolymath/cicd-squabbler@b62a5ce01efdbf5c86977f35e3507759fcb4c22d'
+            - 'ossf/scorecard-action@fa7117db83c52d787ae5a89f350999701505d78e'
+            - 'oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6'
+            - 'step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a'
     'mlugg/setup-zig@e7d1537c378b83b8049f65dda471d87a2f7b2df2':
         ref: 'v2.2.0'
         commit: 'sha1-e7d1537c378b83b8049f65dda471d87a2f7b2df2'
@@ -310,6 +369,11 @@ dependencies:
         commit: 'sha1-ff66428f72b64472e749b22e0ad4dded4b2ddca6'
         owner_id: 1841483
         repo_id: 220799100
+    'ossf/scorecard-action@fa7117db83c52d787ae5a89f350999701505d78e':
+        ref: 'v2.5.0'
+        commit: 'sha1-fa7117db83c52d787ae5a89f350999701505d78e'
+        owner_id: 67707773
+        repo_id: 421101922
     'oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6':
         ref: 'v2.2.0'
         commit: 'sha1-0c5077e51419868618aeaa5fe8019c62421857d6'
@@ -325,6 +389,11 @@ dependencies:
         commit: 'sha1-da05d552573ad5aba039eaac05058a918a7bf631'
         owner_id: 2242
         repo_id: 204253808
+    'step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a':
+        ref: 'v2.22.4'
+        commit: 'sha1-1d88384fd173af6ecb012dfd0264a306b711241a'
+        owner_id: 88700172
+        repo_id: 422287306
     'step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c':
         ref: 'v2.23.0'
         commit: 'sha1-aebdcf6156ab6691adf63218240e476564a1ed4c'
